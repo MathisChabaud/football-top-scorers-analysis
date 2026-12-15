@@ -5,8 +5,9 @@ ML/statistical pipeline predicting whether one of the top 50 European scorers wi
 ## Execution guardrails
 
 - **Never run `python -m scripts.update_data`.** Understat has been down since early November 2026; a partial scrape would overwrite `data/raw/`, the only working copy, which cannot be regenerated. To rebuild derived data use `python -m scripts.rebuild_processed`: offline, writes only to `data/processed/`.
-- Never write to, delete or move anything under `data/raw/`.
-- Before running anything that writes to `data/processed/` or `data/dictionaries/`, tell me what it will overwrite and wait for my approval. `scripts.rebuild_processed --dry-run` lists the targets without writing.
+- **`data/raw/` is off limits, with no exception**: never write to, delete or move anything under it, whatever the command and whatever approval is in force.
+- For the duration of the refactor (`docs/revue/04-plan-de-refonte.md`, until chantier D is done) you have my standing approval to overwrite `data/processed/` and `results/` without asking first. `scripts.rebuild_processed --dry-run` lists the targets without writing.
+- Anything that writes to `data/dictionaries/` still needs my approval first: tell me what it will overwrite and wait. Until chantier A2 moves it to `results/`, this includes `best_ml_params.json`, written by `scripts.evaluate_models`.
 - `data/dictionaries/match_league_map.json`, `team_id_mapping.json` and `all_team_metrics_before_match.json` are **not** regenerable from `data/raw/`: they come from a separate scrape of ~2900 HTTP calls to a site that is down. The committed copies are the only ones. Never delete, truncate or regenerate them.
 - No git command that pushes or rewrites history (`push`, `rebase`, `reset --hard`, `filter-repo`) unless I explicitly ask for it.
 
@@ -36,7 +37,7 @@ streamlit run src/dashboard/app.py     # dashboard
 - **A fresh clone must run `scripts.rebuild_processed` first**: `data/processed/` is untracked, so every other command fails on a missing file. Takes seconds, no network.
 - Use `python -m scripts.<name>`, never `python scripts/<name>.py`. There is **no `__init__.py` anywhere**; `src` and `scripts` resolve only because the root is on `sys.path`.
 - `scripts/predict.py` takes no CLI arguments: edit the `PLAYER_ID` and `MODEL_NAME` module constants.
-- **There is no test suite.** pytest is installed but collects nothing. `src/betting/test_strategy.py` is *not* a test file despite the name — it is the strategy implementation.
+- **There is no test suite.** pytest is installed but collects nothing. Keep the `test_*.py` name for real tests: the strategy module was called `test_strategy.py` until chantier A0, and pytest failed collecting it.
 
 ## Data pipeline
 
@@ -67,7 +68,7 @@ Two concepts carry the whole project:
 
 ## Betting layer
 
-`src/betting/test_strategy.py` holds strategies 1-6 plus the KPIs. Strategies 1-5 are non-ML (fixed stake, global and per-player martingale, delay-conditioned variants) and backtest the whole period. Strategy 6 is the only one that uses the models and the only one with a chronological split (first 80% train, last 20% evaluated). `compute_kpis_for_ml_strat` additionally tracks `max_consecutive_losses`, which is what actually kills a martingale.
+`src/betting/strategies.py` holds strategies 1-6 plus the KPIs. Strategies 1-5 are non-ML (fixed stake, global and per-player martingale, delay-conditioned variants) and backtest the whole period. Strategy 6 is the only one that uses the models and the only one with a chronological split (first 80% train, last 20% evaluated). `compute_kpis_for_ml_strat` additionally tracks `max_consecutive_losses`, which is what actually kills a martingale.
 
 ## Conventions and known rough edges
 
@@ -85,7 +86,7 @@ Two concepts carry the whole project:
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
 - Random seeds are **not** centralised: the literal `random_state=42` sits in `models.py:20`, `models.py:23`, `split.py:4` (signature default) and `tuning.py:16`. `LogisticRegression` gets none — harmless, `lbfgs` is deterministic. Nothing in `config.py`.
 - **A full run is not known to be bit-for-bit reproducible** and nothing in the repo tests it: `GridSearchCV` and `XGBClassifier` both run with `n_jobs=-1`. Only the four offline artifacts are verified reproducible.
-- `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory by `create_results_dataset_for_ml_strat` (`test_strategy.py:498-499`). **They have not diverged**: measured 2026-11-24, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
+- `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory by `create_results_dataset_for_ml_strat` (`strategies.py:498-499`). **They have not diverged**: measured 2026-11-24, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
 
 ## Working with me
 

@@ -1,4 +1,4 @@
-from src.betting.test_strategy import create_results_dataset, create_results_dataset_for_ml_strat
+from src.betting.strategies import create_results_dataset, create_results_dataset_for_ml_strat
 from src.core.logger import logger
 
 
