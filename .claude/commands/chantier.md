@@ -9,7 +9,10 @@ Chantier à traiter : $ARGUMENTS
 
 1. La section de ce chantier dans `docs/revue/04-plan-de-refonte.md`, plus son
    § 0.3 (procédures de vérification) et son § 4.2 (règles des commits C).
-2. `docs/revue/journal.md` en entier.
+2. La section « État courant » de `docs/revue/journal.md`. L'historique en
+   dessous, seulement si l'état courant t'y renvoie. Si la dernière entrée de
+   l'historique porte `commit : à compléter`, remplace-le par le hash que
+   donne `git log`.
 3. Dans `02-revue-ingenierie.md` et `03-revue-methodologique.md`, uniquement
    les constats dont l'identifiant figure dans ce chantier. Pas les synthèses,
    pas les annexes.
@@ -30,7 +33,8 @@ validation.
 ## Pendant
 
 - Tu ne traites que les constats listés pour ce chantier. Tout autre problème
-  repéré va en une ligne à la fin de `docs/revue/journal.md`, et tu continues.
+  repéré va en une ligne sous « Hors périmètre, ouverts », dans l'état courant
+  de `docs/revue/journal.md`, et tu continues.
 - Tu n'indexes rien et tu ne commites rien. `git mv` est la seule exception.
 - Tu ne lances aucune commande qui écrit dans `data/raw/` ni dans les trois
   dictionnaires non régénérables.
@@ -44,6 +48,12 @@ validation.
 2. Écris le message de commit proposé dans `tmp/commit-msg.txt`, en anglais,
    au format du § 4.2 pour un commit C. Un fichier par commit si le chantier
    en compte plusieurs : `tmp/commit-msg-1.txt`, `tmp/commit-msg-2.txt`.
-3. Ajoute à `docs/revue/journal.md` : le chantier, la date, les constats
-   couverts, le résultat de chaque vérification, et ce qui a surpris.
+3. Mets à jour `docs/revue/journal.md` :
+   - réécris l'état courant, en 30 lignes au plus : prochain chantier,
+     références en vigueur, outillage, points hors périmètre encore ouverts.
+     Retire ce qui ne sert plus ; un point hors périmètre traité en sort ;
+   - ajoute à la fin de l'historique une entrée de 8 lignes au plus : titre
+     `### <chantier> — <nom> · <date> · commit : à compléter`, constats
+     couverts, une ligne pour les vérifications (résultat seul), ce qui a
+     surpris. Les sorties brutes restent dans le chat et dans `tmp/refonte/`.
 4. Dis-moi en trois lignes ce qui reste à faire de ma part.
