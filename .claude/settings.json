@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git add:*)",
+      "Bash(git reset:*)",
+      "Bash(git checkout:*)",
+      "Bash(git rebase:*)",
+      "Bash(python -m scripts.update_data:*)"
+    ],
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git mv:*)",
+      "Bash(pytest:*)",
+      "Bash(ruff:*)",
+      "Bash(sha256sum:*)",
+      "Bash(cmp:*)",
+      "Bash(python -m scripts.rebuild_processed:*)",
+      "Bash(python -m scripts.evaluate_models:*)",
+      "Bash(python -m scripts.evaluate_strategies:*)"
+    ]
+  }
+}

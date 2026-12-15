@@ -85,7 +85,7 @@ Two concepts carry the whole project:
 - `scripts.evaluate_models` uses the random stratified split, not `train_test_split_by_date`.
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
 - Random seeds are **not** centralised: the literal `random_state=42` sits in `models.py:20`, `models.py:23`, `split.py:4` (signature default) and `tuning.py:16`. `LogisticRegression` gets none — harmless, `lbfgs` is deterministic. Nothing in `config.py`.
-- **A full run is not known to be bit-for-bit reproducible** and nothing in the repo tests it: `GridSearchCV` and `XGBClassifier` both run with `n_jobs=-1`. Only the four offline artifacts are verified reproducible.
+- **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee, and nothing in the repo tests it yet.
 - `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory by `create_results_dataset_for_ml_strat` (`strategies.py:498-499`). **They have not diverged**: measured 2026-11-24, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
 
 ## Working with me
