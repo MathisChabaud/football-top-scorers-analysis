@@ -74,6 +74,31 @@ def test_recent_form_covers_the_three_previous_matches(build_features, df_matche
     assert form["xG_last_3_matches"].tolist() == [0.5, 0.75, 2.25, 2.5]
 
 
+def test_delay_score_compares_the_wait_with_the_usual_delay(
+    df_matches_goals, df_delay_score, team_mapping, team_metrics
+):
+    df = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    player_1 = df[df["player_id"] == 1].set_index("match_id")
+
+    # Player 1 usually waits 100 minutes, with a standard deviation of 50
+    assert player_1["minutes_since_last_goal_before_match"].tolist() == [60, 150, 20, 10]
+    assert player_1["delay_score"].tolist() == pytest.approx([-0.8, 1.0, -1.6, -1.8])
+    assert player_1["reliability_score"].tolist() == [0.9] * 4
+
+
+def test_player_without_delay_statistics_gets_nan(
+    df_matches_goals, df_delay_score, team_mapping, team_metrics
+):
+    all_but_player_2 = df_delay_score[df_delay_score["player_id"] != 2]
+    df = create_features_dataset(df_matches_goals, all_but_player_2, team_mapping, team_metrics)
+
+    # Not 0: that is the delay score of a player whose wait is exactly the usual one.
+    # Player 2 has a single row, match 203: before it, no goal to count the wait from.
+    is_missing = df[["reliability_score", "delay_score"]].isna()
+    assert is_missing[df["player_id"] == 2].to_numpy().tolist() == [[True, True]]
+    assert not is_missing[df["player_id"] != 2].to_numpy().any()
+
+
 def test_prepare_data_for_ml_leaves_its_input_unchanged(
     df_matches_goals, df_delay_score, team_mapping, team_metrics
 ):

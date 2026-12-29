@@ -52,9 +52,14 @@ def create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team
 
     df_matches_goals = df_matches_goals.copy()
 
-    # reliability score and delay score
-    df_matches_goals["reliability_score"] = df_matches_goals.apply(lambda row: df_delay_score.loc[df_delay_score['player_id'] == row['player_id'], 'reliability_score'].values[0] if row['player_id'] in df_delay_score['player_id'].values else 0, axis=1)
-    df_matches_goals["delay_score"] = df_matches_goals.apply(lambda row: (row["minutes_since_last_goal_before_match"] - df_delay_score.loc[df_delay_score['player_id'] == row['player_id'], 'avg_delay'].values[0]) / df_delay_score.loc[df_delay_score['player_id'] == row['player_id'], 'std_delay'].values[0] if row['player_id'] in df_delay_score['player_id'].values else 0, axis=1)
+    # reliability score, and delay score: a z-score, how unusual the current wait is for this player.
+    # A player missing from df_delay_score gets NaN in both.
+    delay_stats = df_delay_score.set_index('player_id')[['avg_delay', 'std_delay', 'reliability_score']]
+    df_matches_goals = df_matches_goals.join(delay_stats, on='player_id')
+    df_matches_goals['delay_score'] = (
+        (df_matches_goals['minutes_since_last_goal_before_match'] - df_matches_goals['avg_delay'])
+        / df_matches_goals['std_delay']
+    )
 
     # cumulated player minutes, goals and xG in last 3 matches
     df_match_totals = df_matches_goals.groupby(['player_id', 'match_id', 'date']).agg(total_time=('time', 'last'), total_goals=('goals', 'last'), total_xG=('xG', 'last')).reset_index()
