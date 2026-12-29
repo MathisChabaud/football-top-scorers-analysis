@@ -1,7 +1,5 @@
 import pandas as pd
 import numpy as np
-from src.core.config import RAW_DATA_DIR, PROCESSED_DATA_DIR
-from src.core.io import load_dict_json
 
 
 def determine_h_a(row):
@@ -27,16 +25,13 @@ def determine_h_a(row):
     return row['h_a']
 
 
-def create_matches_goals_dataset(save=False):
+def create_matches_goals_dataset(df_matches, df_goals, df_players, match_league_map):
     """
     Create a dataset combining matches and goals data, with features related to the time between goals.
+
+    match_league_map: dict, {match id (str): league}.
     """
 
-    # Load data
-    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv")
-    df_goals = pd.read_csv(f"{RAW_DATA_DIR}/goals_top50_last3seasons.csv")
-    df_players = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
-    
     # Keep only relevant columns
     df_matches = df_matches[["id", "season", "player_id", "goals", "xG", "time", "date", "position", "h_team", "a_team"]]
     df_goals = df_goals[["minute", "player_id", "player", "match_id", "h_a", "situation"]]
@@ -47,7 +42,6 @@ def create_matches_goals_dataset(save=False):
     df_matches_goals = df_matches_goals.sort_values(["player_id", "date", "minute"])
 
     # Create league column
-    match_league_map = load_dict_json("match_league_map")
     df_matches_goals['league'] = df_matches_goals['id'].astype(str).map(match_league_map)
 
     # Create player team column
@@ -118,8 +112,5 @@ def create_matches_goals_dataset(save=False):
     # rename and delete columns
     df_matches_goals.rename(columns={"id": "match_id"}, inplace=True)
     df_matches_goals.drop(columns=["match_duration"], inplace=True)
-
-    if save:
-        df_matches_goals.to_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv", index=False)
 
     return df_matches_goals

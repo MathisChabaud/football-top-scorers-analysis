@@ -26,7 +26,7 @@ Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements-lock.
 Run everything **from the repo root**: `src/core/config.py` holds data paths as relative strings, and `src/dashboard/app.py` reads `data/processed/...` relatively too.
 
 ```bash
-python -m scripts.rebuild_processed    # offline rebuild of data/processed/ (--dry-run lists targets)
+python -m scripts.rebuild_processed    # offline rebuild of data/processed/ (--dry-run lists targets, --out-dir writes elsewhere)
 python -m scripts.update_data          # full scrape + rebuild (NEVER run it, see guardrails)
 python -m scripts.evaluate_models      # tuning + eval of the 3 models -> the 2 JSON files in results/
 python -m scripts.evaluate_strategies  # backtests strategies 1-6 -> the 2 CSVs in results/
@@ -46,7 +46,7 @@ A strictly sequential chain of files on disk, no in-memory orchestration: each s
 **`src/pipeline/data.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them; `scripts.evaluate_models` and `scripts.predict` likewise wrap the module of the same name in `src/pipeline/`.
 
 - `SCRAPE_STEPS` / `scrape()` — 3 network steps: `update_raw_data` → the 3 raw CSVs; `refresh_match_league_mapping` → `match_league_map.json`; `create_team_mappings` → `team_id_mapping.json` + `all_team_metrics_before_match.json`.
-- `REBUILD_STEPS` / `rebuild()` — 4 offline steps, in order: `build_clean_players_dataset` → `all_players_data_clean.csv` (dashboard only); `create_matches_goals_dataset` → `matches_goals_top50_last3seasons.csv`; `create_delay_score_dataset` → `top50_players_delay_score.csv`; `create_clean_features_dataset` → `clean_features_dataset.csv` (ML-ready, target = `scored`).
+- `REBUILD_STEPS` / `rebuild()` — 4 offline steps `rebuild_*(out_dir)`, in order. Each reads its inputs (intermediates from `out_dir`), calls pure functions of `src/processing/` and writes the result: `build_clean_players_dataset` → `all_players_data_clean.csv` (dashboard only); `create_matches_goals_dataset` → `matches_goals_top50_last3seasons.csv`; `create_delay_score_dataset` → `top50_players_delay_score.csv`; `create_features_dataset` then `prepare_data_for_ml` → `clean_features_dataset.csv` (ML-ready, target = `scored`).
 
 `update_data.main()` runs `scrape()` then `rebuild()`. That reorders the original interleaved sequence; it is safe because `create_team_mappings` reads nothing from disk and every other step still follows the one it consumes — verified by dependency analysis, not by execution.
 
@@ -56,7 +56,7 @@ Two concepts carry the whole project:
 - **`reliability_score`** (`create_delay_score_dataset`): `0.50·avg_delay + 0.30·std_delay + 0.20·big_drought_freq`, each min-max scaled then inverted so higher = more regular scorer. `config.REL_THR` (0.73) filters players for **both** ML training and the backtests, so changing it moves every downstream number.
 - `all_team_metrics_before_match.json` is keyed by `"{match_id}_{team_id}"` and holds each team's pre-match cumulative form; the feature builder joins on it for the player's team and again for the opponent.
 
-**Tracking.** `data/raw/` and `data/dictionaries/` are committed on purpose (1-6 MB, not re-scrapable). `data/processed/` is **not** tracked — fully regenerable by `scripts.rebuild_processed`; never re-add it. `results/` **is** tracked and holds the four published outputs (`best_ml_params.json`, `model_evaluation_results.json`, the 2 strategy CSVs); `save_dict_json` and `load_dict_json` (`src/core/io.py`) use `DICTS_DIR` unless given `directory=RESULTS_DIR`. The tag `baseline-before-refactor` is the non-regression reference. The four offline artifacts are deterministic (rebuilt identically, 2026-11-26), so rebuild + diff works as a regression check.
+**Tracking.** `data/raw/` and `data/dictionaries/` are committed on purpose (1-6 MB, not re-scrapable). `data/processed/` is **not** tracked — fully regenerable by `scripts.rebuild_processed`; never re-add it. `results/` **is** tracked and holds the four published outputs (`best_ml_params.json`, `model_evaluation_results.json`, the 2 strategy CSVs); `save_dict_json` and `load_dict_json` (`src/core/io.py`) use `DICTS_DIR` unless given `directory=RESULTS_DIR`. The tag `baseline-before-refactor` is the non-regression reference. The four offline artifacts are deterministic (rebuilt identically, 2026-11-26), so `rebuild_processed --out-dir tmp/<x>` + `cmp` works as a regression check.
 
 ## ML layer
 

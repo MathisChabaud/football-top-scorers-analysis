@@ -127,19 +127,21 @@ previous one wrote. It splits in two, and the split matters.
 ```bash
 python3 -m scripts.rebuild_processed
 python3 -m scripts.rebuild_processed --dry-run   # list the target files, write nothing
+python3 -m scripts.rebuild_processed --out-dir tmp/rebuild   # write elsewhere, to compare with data/processed/
 ```
 
-Four steps, in this order, each reading what the previous one wrote:
+Four steps, in this order, each reading what the previous one wrote. The steps do all
+the file access; the computation is in functions that take and return DataFrames:
 
-| Step | Writes |
-|---|---|
-| `build_clean_players_dataset` | `data/processed/all_players_data_clean.csv` |
-| `create_matches_goals_dataset` | `data/processed/matches_goals_top50_last3seasons.csv` |
-| `create_delay_score_dataset` | `data/processed/top50_players_delay_score.csv` |
-| `create_clean_features_dataset` | `data/processed/clean_features_dataset.csv` |
+| Step (`src/pipeline/data.py`) | Computation (`src/processing/`) | Writes to `data/processed/` |
+|---|---|---|
+| `rebuild_clean_players` | `build_clean_players_dataset` | `all_players_data_clean.csv` |
+| `rebuild_matches_goals` | `create_matches_goals_dataset` | `matches_goals_top50_last3seasons.csv` |
+| `rebuild_delay_score` | `create_delay_score_dataset` | `top50_players_delay_score.csv` |
+| `rebuild_clean_features` | `create_features_dataset`, `prepare_data_for_ml` | `clean_features_dataset.csv` |
 
-Reads `data/raw/` and `data/dictionaries/`, writes **only** to `data/processed/`,
-makes no HTTP call. Missing inputs are reported by name before any work starts.
+Reads `data/raw/` and `data/dictionaries/`, writes **only** to `data/processed/`
+(or to `--out-dir`), makes no HTTP call. Missing inputs are reported by name before any work starts.
 
 This is the script to run after cloning, and the one to re-run after changing any
 feature-engineering code.

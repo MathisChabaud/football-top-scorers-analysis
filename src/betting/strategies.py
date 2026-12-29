@@ -4,7 +4,7 @@ from src.ml.models import train_and_predict
 from src.ml.split import train_test_split_by_date
 from src.processing.features import create_features_dataset, prepare_data_for_ml
 from src.core.config import PROCESSED_DATA_DIR, ODDS, RAW_DATA_DIR, RESULTS_DIR, STAKE, REL_THR
-from src.core.io import load_best_params
+from src.core.io import load_best_params, load_dict_json
 
 
 def select_reliable_player_lines(df_matches):
@@ -500,8 +500,12 @@ def create_results_dataset_for_ml_strat():
     best_params = load_best_params(["logistic_regression", "xgboost"])
     params_lr, params_xgb = best_params["logistic_regression"], best_params["xgboost"]
 
-    df_features = create_features_dataset()
-    df_features_with_ids = prepare_data_for_ml(features_data=df_features, skip_ids=False, save_features=False)
+    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
+    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
+    team_mapping = load_dict_json("team_id_mapping")
+    team_metrics = load_dict_json("all_team_metrics_before_match")
+    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    df_features_with_ids = prepare_data_for_ml(features_data=df_features, skip_ids=False)
 
     results = []
     df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0)

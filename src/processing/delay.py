@@ -1,14 +1,11 @@
 import pandas as pd
 from sklearn.preprocessing import MinMaxScaler
-from src.core.config import PROCESSED_DATA_DIR
 
 
-def create_delay_score_dataset():
+def create_delay_score_dataset(df_matches_goals):
     """
     Create a dataset with reliability and delay score for the top 50 players based on their goal scoring patterns.
     """
-
-    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
 
     df_valid = df_matches_goals[df_matches_goals["time_between_goals"].notna() & (df_matches_goals["time_between_goals"] != 0)]
 
@@ -51,7 +48,5 @@ def create_delay_score_dataset():
 
     # Sorting the dataset by reliability score in descending order
     data_delay = data_delay.sort_values("reliability_score", ascending=False)
-
-    data_delay.to_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv", index=False)
 
     return data_delay

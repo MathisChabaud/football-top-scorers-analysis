@@ -15,8 +15,9 @@ def load_new_data(player_id):
     # load all necessary data
     df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
     df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
-    df_features = create_features_dataset()
+    team_mapping = load_dict_json("team_id_mapping")
     team_metrics = load_dict_json("all_team_metrics_before_match")
+    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
 
     # Player data
     player_matches = df_matches_goals[df_matches_goals["player_id"] == player_id].sort_values("date").copy()

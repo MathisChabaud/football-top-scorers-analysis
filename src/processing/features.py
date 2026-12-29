@@ -1,8 +1,6 @@
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import OneHotEncoder
-from src.core.config import PROCESSED_DATA_DIR
-from src.core.io import load_dict_json
 
 
 def map_player_team_id(df_matches_goals, team_mapping):
@@ -43,18 +41,19 @@ def map_player_team_id(df_matches_goals, team_mapping):
     return df_matches_goals
 
 
-def create_features_dataset():
+def create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics):
     """
     Create a dataset with features for each top 50 player's match.
+
+    team_mapping: dict, {team name: team id}.
+    team_metrics: dict, {"matchid_teamid": cumulative metrics of this team before this match}.
     """
 
-    # load data
-    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
-    df_delay_analysis = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
+    df_matches_goals = df_matches_goals.copy()
 
     # reliability score and delay score
-    df_matches_goals["reliability_score"] = df_matches_goals.apply(lambda row: df_delay_analysis.loc[df_delay_analysis['player_id'] == row['player_id'], 'reliability_score'].values[0] if row['player_id'] in df_delay_analysis['player_id'].values else 0, axis=1)
-    df_matches_goals["delay_score"] = df_matches_goals.apply(lambda row: (row["minutes_since_last_goal_before_match"] - df_delay_analysis.loc[df_delay_analysis['player_id'] == row['player_id'], 'avg_delay'].values[0]) / df_delay_analysis.loc[df_delay_analysis['player_id'] == row['player_id'], 'std_delay'].values[0] if row['player_id'] in df_delay_analysis['player_id'].values else 0, axis=1)
+    df_matches_goals["reliability_score"] = df_matches_goals.apply(lambda row: df_delay_score.loc[df_delay_score['player_id'] == row['player_id'], 'reliability_score'].values[0] if row['player_id'] in df_delay_score['player_id'].values else 0, axis=1)
+    df_matches_goals["delay_score"] = df_matches_goals.apply(lambda row: (row["minutes_since_last_goal_before_match"] - df_delay_score.loc[df_delay_score['player_id'] == row['player_id'], 'avg_delay'].values[0]) / df_delay_score.loc[df_delay_score['player_id'] == row['player_id'], 'std_delay'].values[0] if row['player_id'] in df_delay_score['player_id'].values else 0, axis=1)
 
     # cumulated player minutes, goals and xG in last 3 matches
     df_match_totals = df_matches_goals.groupby(['player_id', 'match_id', 'date']).agg(total_time=('time', 'last'), total_goals=('goals', 'last'), total_xG=('xG', 'last')).reset_index()
@@ -69,28 +68,26 @@ def create_features_dataset():
     )
 
     # team_id
-    team_mapping = load_dict_json("team_id_mapping")
     df_matches_goals = map_player_team_id(df_matches_goals, team_mapping)
     #TODO : handle cases where the two player's teams play in the same match.
 
     # add team features before match, using the dict with all team metrics.
-    dict = load_dict_json("all_team_metrics_before_match")
     df_matches_goals['key'] = df_matches_goals['match_id'].astype(str) + '_' + df_matches_goals['player_team_id'].astype(str)
 
     # add other team features
-    df_matches_goals['total_team_matches_before_match'] = df_matches_goals['key'].map(lambda x: dict.get(x, {}).get('total_matches_before_match', None)).astype(int)
-    df_matches_goals['total_team_goals_scored_before_match'] = df_matches_goals['key'].map(lambda x: dict.get(x, {}).get('total_goals_scored_before_match', None)).astype(int)
-    df_matches_goals['total_team_xg_before_match'] = df_matches_goals['key'].map(lambda x: dict.get(x, {}).get('total_xg_before_match', None))
-    df_matches_goals['team_pts_before_match'] = df_matches_goals['key'].map(lambda x: dict.get(x, {}).get('pts_before_match', None)).astype(int)
+    df_matches_goals['total_team_matches_before_match'] = df_matches_goals['key'].map(lambda x: team_metrics.get(x, {}).get('total_matches_before_match', None)).astype(int)
+    df_matches_goals['total_team_goals_scored_before_match'] = df_matches_goals['key'].map(lambda x: team_metrics.get(x, {}).get('total_goals_scored_before_match', None)).astype(int)
+    df_matches_goals['total_team_xg_before_match'] = df_matches_goals['key'].map(lambda x: team_metrics.get(x, {}).get('total_xg_before_match', None))
+    df_matches_goals['team_pts_before_match'] = df_matches_goals['key'].map(lambda x: team_metrics.get(x, {}).get('pts_before_match', None)).astype(int)
 
     # add opponent team features
-    df_matches_goals['opponent_team_id'] = df_matches_goals['key'].map(lambda x: dict.get(x, {}).get('opponent_id', None)).astype(int)
+    df_matches_goals['opponent_team_id'] = df_matches_goals['key'].map(lambda x: team_metrics.get(x, {}).get('opponent_id', None)).astype(int)
     df_matches_goals['opponent_key'] = df_matches_goals['match_id'].astype(str) + '_' + df_matches_goals['opponent_team_id'].astype(str)
-    df_matches_goals['total_opponent_matches_before_match'] = df_matches_goals['opponent_key'].map(lambda x: dict.get(x, {}).get('total_matches_before_match', None)).astype(int)
-    df_matches_goals['total_opponent_goals_conceded_before_match'] = df_matches_goals['opponent_key'].map(lambda x: dict.get(x, {}).get('total_goals_conceded_before_match', None)).astype(int)
-    df_matches_goals['total_opponent_xga_before_match'] = df_matches_goals['opponent_key'].map(lambda x: dict.get(x, {}).get('total_xga_before_match', None))
-    df_matches_goals['opponent_clean_sheet_rate_before_match'] = df_matches_goals['opponent_key'].map(lambda x: dict.get(x, {}).get('clean_sheet_rate_before_match', None))
-    df_matches_goals['opponent_pts_before_match'] = df_matches_goals['opponent_key'].map(lambda x: dict.get(x, {}).get('pts_before_match', None)).astype(int)
+    df_matches_goals['total_opponent_matches_before_match'] = df_matches_goals['opponent_key'].map(lambda x: team_metrics.get(x, {}).get('total_matches_before_match', None)).astype(int)
+    df_matches_goals['total_opponent_goals_conceded_before_match'] = df_matches_goals['opponent_key'].map(lambda x: team_metrics.get(x, {}).get('total_goals_conceded_before_match', None)).astype(int)
+    df_matches_goals['total_opponent_xga_before_match'] = df_matches_goals['opponent_key'].map(lambda x: team_metrics.get(x, {}).get('total_xga_before_match', None))
+    df_matches_goals['opponent_clean_sheet_rate_before_match'] = df_matches_goals['opponent_key'].map(lambda x: team_metrics.get(x, {}).get('clean_sheet_rate_before_match', None))
+    df_matches_goals['opponent_pts_before_match'] = df_matches_goals['opponent_key'].map(lambda x: team_metrics.get(x, {}).get('pts_before_match', None)).astype(int)
 
     # target variable
     df_matches_goals['scored'] = np.where(df_matches_goals['goals'] > 0, 1, 0)
@@ -112,10 +109,12 @@ def create_features_dataset():
     return df_matches_goals    
 
 
-def prepare_data_for_ml(features_data, skip_ids=True, save_features=False):
+def prepare_data_for_ml(features_data, skip_ids=True):
     """
     Prepare the features dataset for machine learning by converting categorical features and creating useful ratios.
     """
+
+    features_data = features_data.copy()
 
     # features preparation : convert categorical features
     features_data['starting'] = np.where(features_data['position'] == 'Sub', 0, 1)
@@ -180,16 +179,4 @@ def prepare_data_for_ml(features_data, skip_ids=True, save_features=False):
     if skip_ids:
         df = df.drop(columns=['match_id', 'date', 'player_id'])
 
-    if save_features:
-        df.to_csv(f"{PROCESSED_DATA_DIR}/clean_features_dataset.csv", index=False)
-
     return df
-
-
-def create_clean_features_dataset():
-    """
-    Create and save the clean features dataset for machine learning.
-    """
-
-    df_features = create_features_dataset()
-    prepare_data_for_ml(features_data=df_features, skip_ids=True, save_features=True)

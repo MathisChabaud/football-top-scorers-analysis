@@ -1,6 +1,5 @@
 import pandas as pd
 import numpy as np
-from src.core.io import save_dict_json
 
 
 def calculate_team_metrics_global(df_matches):
@@ -120,8 +119,6 @@ def create_dict_team_id_name(df_team_metrics):
     """
 
     team_name_to_id = df_team_metrics.drop_duplicates(subset='team_name', keep='last').set_index('team_name')['team_id'].to_dict()
-    
-    save_dict_json(team_name_to_id, "team_id_mapping")
 
     return team_name_to_id
 
@@ -136,7 +133,5 @@ def create_dict_matchid_teamid_metrics(df_team_metrics_before_match):
     
     # Convert to dictionary
     dict_metrics = df_team_metrics_before_match.set_index('composite_key').to_dict(orient='index')
-    
-    save_dict_json(dict_metrics, "all_team_metrics_before_match")
 
     return dict_metrics

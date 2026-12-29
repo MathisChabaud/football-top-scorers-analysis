@@ -1,14 +1,12 @@
-import pandas as pd
-from src.core.config import RAW_DATA_DIR, PROCESSED_DATA_DIR, LEAGUE_MAPPING
+from src.core.config import LEAGUE_MAPPING
 
 
-def build_clean_players_dataset():
+def build_clean_players_dataset(df_players):
     """
     Cleans the raw player dataset for use in the dashboard.
     """
 
-    # Load raw data
-    df = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
+    df = df_players.copy()
 
     # Map league codes to full names
     df["league"] = df["league"].map(LEAGUE_MAPPING)
@@ -26,5 +24,4 @@ def build_clean_players_dataset():
         "team_title": "team"
     })
 
-    # Save processed dataset
-    df.to_csv(f"{PROCESSED_DATA_DIR}/all_players_data_clean.csv", index=False)
+    return df

@@ -8,8 +8,9 @@ from src.processing.players import build_clean_players_dataset
 from src.processing.matches_goals import create_matches_goals_dataset
 from src.processing.delay import create_delay_score_dataset
 from src.processing.team_metrics import create_dict_matchid_teamid_metrics, create_dict_team_id_name, create_team_features_before_match
-from src.processing.features import create_clean_features_dataset
+from src.processing.features import create_features_dataset, prepare_data_for_ml
 from src.core.config import RAW_DATA_DIR, PROCESSED_DATA_DIR, DICTS_DIR
+from src.core.io import load_dict_json, save_dict_json
 from src.core.logger import logger
 
 
@@ -31,10 +32,61 @@ def create_team_mappings():
     """
 
     df_team_metrics = create_team_metrics_dataset()
-    create_dict_team_id_name(df_team_metrics)
+    save_dict_json(create_dict_team_id_name(df_team_metrics), "team_id_mapping")
 
     df_team_metrics_before_match = create_team_features_before_match(df_team_metrics)
-    create_dict_matchid_teamid_metrics(df_team_metrics_before_match)
+    save_dict_json(create_dict_matchid_teamid_metrics(df_team_metrics_before_match), "all_team_metrics_before_match")
+
+
+def rebuild_clean_players(out_dir):
+    """
+    Build all_players_data_clean.csv, read by the dashboard only.
+    """
+
+    df_players = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
+
+    df_clean = build_clean_players_dataset(df_players)
+    df_clean.to_csv(f"{out_dir}/all_players_data_clean.csv", index=False)
+
+
+def rebuild_matches_goals(out_dir):
+    """
+    Build matches_goals_top50_last3seasons.csv, one row per match, or per goal scored.
+    """
+
+    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv")
+    df_goals = pd.read_csv(f"{RAW_DATA_DIR}/goals_top50_last3seasons.csv")
+    df_players = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
+    match_league_map = load_dict_json("match_league_map")
+
+    df_matches_goals = create_matches_goals_dataset(df_matches, df_goals, df_players, match_league_map)
+    df_matches_goals.to_csv(f"{out_dir}/matches_goals_top50_last3seasons.csv", index=False)
+
+
+def rebuild_delay_score(out_dir):
+    """
+    Build top50_players_delay_score.csv, one row per player.
+    """
+
+    df_matches_goals = pd.read_csv(f"{out_dir}/matches_goals_top50_last3seasons.csv")
+
+    df_delay_score = create_delay_score_dataset(df_matches_goals)
+    df_delay_score.to_csv(f"{out_dir}/top50_players_delay_score.csv", index=False)
+
+
+def rebuild_clean_features(out_dir):
+    """
+    Build clean_features_dataset.csv, the ML-ready dataset.
+    """
+
+    df_matches_goals = pd.read_csv(f"{out_dir}/matches_goals_top50_last3seasons.csv")
+    df_delay_score = pd.read_csv(f"{out_dir}/top50_players_delay_score.csv")
+    team_mapping = load_dict_json("team_id_mapping")
+    team_metrics = load_dict_json("all_team_metrics_before_match")
+
+    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    df_clean_features = prepare_data_for_ml(df_features, skip_ids=True)
+    df_clean_features.to_csv(f"{out_dir}/clean_features_dataset.csv", index=False)
 
 
 # Network half. Each entry is (label, callable, [files written]).
@@ -63,30 +115,15 @@ SCRAPE_STEPS = [
     ),
 ]
 
-# Offline half. Reads data/raw/ and data/dictionaries/, writes only to
-# data/processed/. Each step reads what the previous one wrote, so this list is
-# the sequencing contract: do not reorder it.
+# Offline half. Reads data/raw/ and data/dictionaries/, writes only to the folder
+# given to rebuild(), data/processed/ by default. Each callable takes that folder,
+# and the files written are named relative to it. Each step reads what the previous
+# one wrote, so this list is the sequencing contract: do not reorder it.
 REBUILD_STEPS = [
-    (
-        "Building clean players dataset",
-        build_clean_players_dataset,
-        [f"{PROCESSED_DATA_DIR}/all_players_data_clean.csv"],
-    ),
-    (
-        "Creating matches-goals dataset",
-        partial(create_matches_goals_dataset, save=True),
-        [f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv"],
-    ),
-    (
-        "Creating delay score dataset",
-        create_delay_score_dataset,
-        [f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv"],
-    ),
-    (
-        "Creating clean features dataset",
-        create_clean_features_dataset,
-        [f"{PROCESSED_DATA_DIR}/clean_features_dataset.csv"],
-    ),
+    ("Building clean players dataset", rebuild_clean_players, ["all_players_data_clean.csv"]),
+    ("Creating matches-goals dataset", rebuild_matches_goals, ["matches_goals_top50_last3seasons.csv"]),
+    ("Creating delay score dataset", rebuild_delay_score, ["top50_players_delay_score.csv"]),
+    ("Creating clean features dataset", rebuild_clean_features, ["clean_features_dataset.csv"]),
 ]
 
 # Files the offline half reads. All of them are committed to git.
@@ -120,14 +157,26 @@ def scrape():
     run_steps(SCRAPE_STEPS)
 
 
-def rebuild():
+def rebuild_steps(out_dir):
+    """
+    Return REBUILD_STEPS with out_dir filled in, in the form run_steps expects.
+    """
+
+    return [
+        (label, partial(step, out_dir), [f"{out_dir}/{name}" for name in names])
+        for label, step, names in REBUILD_STEPS
+    ]
+
+
+def rebuild(out_dir=PROCESSED_DATA_DIR):
     """
     Offline half: rebuild data/processed/ from data/raw/ and the dictionaries.
+    Another out_dir gets a complete set of files and leaves data/processed/ untouched.
     """
 
     # data/processed/ is gitignored, so it does not exist in a fresh clone.
-    os.makedirs(PROCESSED_DATA_DIR, exist_ok=True)
-    run_steps(REBUILD_STEPS)
+    os.makedirs(out_dir, exist_ok=True)
+    run_steps(rebuild_steps(out_dir))
 
 
 def check_rebuild_inputs():
@@ -148,13 +197,13 @@ def check_rebuild_inputs():
         )
 
 
-def planned_rebuild_writes():
+def planned_rebuild_writes(out_dir=PROCESSED_DATA_DIR):
     """
     Return (output path, "create" or "overwrite") for every step of the offline half.
     """
 
     plan = []
-    for _, _, outputs in REBUILD_STEPS:
+    for _, _, outputs in rebuild_steps(out_dir):
         for output in outputs:
             plan.append((output, "overwrite" if os.path.isfile(output) else "create"))
 
