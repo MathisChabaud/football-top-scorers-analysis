@@ -2,19 +2,15 @@ import pandas as pd
 import numpy as np
 from src.ml.models import train_and_predict
 from src.ml.split import train_test_split_by_date
-from src.processing.features import create_features_dataset, prepare_data_for_ml
-from src.core.config import PROCESSED_DATA_DIR, ODDS, RAW_DATA_DIR, RESULTS_DIR, STAKE, REL_THR
-from src.core.io import load_best_params, load_dict_json
+from src.core.config import ODDS, STAKE, REL_THR
 
 
-def select_reliable_player_lines(df_matches):
+def select_reliable_player_lines(df_matches, df_delay_score):
     """
     Select only the lines of players with a reliability score above the threshold.
     """
 
-    df_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
-
-    df_score = df_score[df_score["reliability_score"] >= REL_THR].copy()
+    df_score = df_delay_score[df_delay_score["reliability_score"] >= REL_THR].copy()
     ids_top_n = df_score["player_id"].tolist()
     df_matches = df_matches[df_matches["player_id"].isin(ids_top_n)].copy()
 
@@ -205,12 +201,12 @@ def global_martingale_with_predictions(df_matches):
     return df_matches
 
 
-def strategy_1(df_matches):
+def strategy_1(df_matches, df_delay_score):
     """
     Strategy 1: Bet on all starting players, with a fixed stake.
     """
 
-    df_matches = select_reliable_player_lines(df_matches)
+    df_matches = select_reliable_player_lines(df_matches, df_delay_score)
 
     df_matches.sort_values(["date", "player_id"], inplace=True)
     df_matches["stake"] = np.where(df_matches["position"]!="Sub", STAKE, 0)
@@ -225,7 +221,7 @@ def strategy_1(df_matches):
     return df_matches, df_days
 
 
-def strategy_2(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0):
+def strategy_2(df_matches_goals, df_delay_score, bet_after_avg_delay=True, delay_prop=1.0):
     """
     Strategy 2: Bet on starting players who 
     - have exceeded their average minutes per goal (if bet_after_avg_delay is True).
@@ -233,8 +229,7 @@ def strategy_2(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0):
     Fixed stake.
     """
 
-    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
-    df_matches_goals = select_reliable_player_lines(df_matches_goals)
+    df_matches_goals = select_reliable_player_lines(df_matches_goals, df_delay_score)
 
     df_matches_goals["min/goal"] = df_matches_goals["player_id"].map(
         df_delay_score.set_index("player_id")["avg_delay"]
@@ -268,12 +263,12 @@ def strategy_2(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0):
     return df_matches_goals, df_days
 
 
-def strategy_3(df_matches):
+def strategy_3(df_matches, df_delay_score):
     """
     Strategy 3: Global martingale strategy.
     """
 
-    df_matches = select_reliable_player_lines(df_matches)
+    df_matches = select_reliable_player_lines(df_matches, df_delay_score)
 
     # Apply global martingale strategy
     df_matches = global_martingale(df_matches)
@@ -290,12 +285,12 @@ def strategy_3(df_matches):
     return df_matches, df_days
 
 
-def strategy_4(df_matches):
+def strategy_4(df_matches, df_delay_score):
     """
     Strategy 4: By-player martingale strategy.
     """
 
-    df_matches = select_reliable_player_lines(df_matches)
+    df_matches = select_reliable_player_lines(df_matches, df_delay_score)
 
     # Apply by-player martingale strategy
     df_matches = by_player_martingale(df_matches)
@@ -312,15 +307,14 @@ def strategy_4(df_matches):
     return df_matches, df_days
 
 
-def strategy_5(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0):
+def strategy_5(df_matches_goals, df_delay_score, bet_after_avg_delay=True, delay_prop=1.0):
     """
     Strategy 5: By-player martingale strategy with delay condition.
     - If bet_after_avg_delay is True, we bet on players who have exceeded their average minutes per goal by a factor of delay_prop.
     - If bet_after_avg_delay is False, we bet on players who have not exceeded their average minutes per goal by a factor of delay_prop.
     """
 
-    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
-    df_matches_goals = select_reliable_player_lines(df_matches_goals)
+    df_matches_goals = select_reliable_player_lines(df_matches_goals, df_delay_score)
 
     df_matches_goals["min/goal"] = df_matches_goals["player_id"].map(
         df_delay_score.set_index("player_id")["avg_delay"]
@@ -452,60 +446,50 @@ def compute_kpis_for_ml_strat(df, df_days):
     return kpis
 
 
-def create_results_dataset():
+def create_results_dataset(df_matches, df_matches_goals, df_delay_score):
     """
     Create a dataset with the results of the different strategies and parameters choices (no ML).
     """
 
-    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv")
-    df_matches.rename(columns={"id":"match_id"}, inplace=True)
-    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
+    df_matches = df_matches.rename(columns={"id":"match_id"})
 
     results = []
-    df, df_days = strategy_1(df_matches)
+    df, df_days = strategy_1(df_matches, df_delay_score)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_1", **kpis})
-    df, df_days = strategy_2(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0)
+    df, df_days = strategy_2(df_matches_goals, df_delay_score, bet_after_avg_delay=True, delay_prop=1.0)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_2_1", **kpis})
-    df, df_days = strategy_2(df_matches_goals, bet_after_avg_delay=False, delay_prop=1.0)
+    df, df_days = strategy_2(df_matches_goals, df_delay_score, bet_after_avg_delay=False, delay_prop=1.0)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_2_2", **kpis})
-    df, df_days = strategy_3(df_matches)
+    df, df_days = strategy_3(df_matches, df_delay_score)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_3", **kpis})
-    df, df_days = strategy_4(df_matches)
+    df, df_days = strategy_4(df_matches, df_delay_score)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_4", **kpis})
-    df, df_days = strategy_5(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0)
+    df, df_days = strategy_5(df_matches_goals, df_delay_score, bet_after_avg_delay=True, delay_prop=1.0)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_5_1", **kpis})
-    df, df_days = strategy_5(df_matches_goals, bet_after_avg_delay=False, delay_prop=1.0)
+    df, df_days = strategy_5(df_matches_goals, df_delay_score, bet_after_avg_delay=False, delay_prop=1.0)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_5_2", **kpis})
-    df, df_days = strategy_5(df_matches_goals, bet_after_avg_delay=False, delay_prop=1.5)
+    df, df_days = strategy_5(df_matches_goals, df_delay_score, bet_after_avg_delay=False, delay_prop=1.5)
     kpis = compute_kpis(df, df_days)
     results.append({"strategy": "strategy_5_3", **kpis})
 
-    df_results = pd.DataFrame(results)
-
-    df_results.to_csv(f"{RESULTS_DIR}/strategy_1_5_results.csv", index=False)
+    return pd.DataFrame(results)
 
 
-def create_results_dataset_for_ml_strat():
+def create_results_dataset_for_ml_strat(df_features_with_ids, best_params):
     """
     Create a dataset with the results of the different parameters choices for strategy 6 (ML).
+
+    best_params: dict, {model name: hyperparameters}.
     """
 
-    best_params = load_best_params(["logistic_regression", "xgboost"])
     params_lr, params_xgb = best_params["logistic_regression"], best_params["xgboost"]
-
-    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
-    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
-    team_mapping = load_dict_json("team_id_mapping")
-    team_metrics = load_dict_json("all_team_metrics_before_match")
-    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
-    df_features_with_ids = prepare_data_for_ml(features_data=df_features, skip_ids=False)
 
     results = []
     df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0)
@@ -542,6 +526,4 @@ def create_results_dataset_for_ml_strat():
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_xgb_0.65", **kpis})
 
-    df_results = pd.DataFrame(results)
-    
-    df_results.to_csv(f"{RESULTS_DIR}/strategy_6_results.csv", index=False)
+    return pd.DataFrame(results)

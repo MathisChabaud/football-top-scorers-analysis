@@ -44,7 +44,7 @@ football-top-scorers-analysis/
 │   ├── betting/
 │   ├── dashboard/
 │   ├── ml/
-│   ├── pipeline/               # one module per task: data.py, evaluate_models.py, predict.py
+│   ├── pipeline/               # one module per task: data.py, evaluate_models.py, evaluate_strategies.py, predict.py
 │   ├── processing/
 │   └── scraping/
 │

@@ -43,7 +43,7 @@ streamlit run src/dashboard/app.py     # dashboard
 
 A strictly sequential chain of files on disk, no in-memory orchestration: each step reads what the previous one wrote, so order matters and a failed step silently poisons everything downstream.
 
-**`src/pipeline/data.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them; `scripts.evaluate_models` and `scripts.predict` likewise wrap the module of the same name in `src/pipeline/`.
+**`src/pipeline/data.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them; `scripts.evaluate_models`, `scripts.evaluate_strategies` and `scripts.predict` likewise wrap the module of the same name in `src/pipeline/`.
 
 - `SCRAPE_STEPS` / `scrape()` — 3 network steps: `update_raw_data` → the 3 raw CSVs; `refresh_match_league_mapping` → `match_league_map.json`; `create_team_mappings` → `team_id_mapping.json` + `all_team_metrics_before_match.json`.
 - `REBUILD_STEPS` / `rebuild()` — 4 offline steps `rebuild_*(out_dir)`, in order. Each reads its inputs (intermediates from `out_dir`), calls pure functions of `src/processing/` and writes the result: `build_clean_players_dataset` → `all_players_data_clean.csv` (dashboard only); `create_matches_goals_dataset` → `matches_goals_top50_last3seasons.csv`; `create_delay_score_dataset` → `top50_players_delay_score.csv`; `create_features_dataset` then `prepare_data_for_ml` → `clean_features_dataset.csv` (ML-ready, target = `scored`).
@@ -68,7 +68,7 @@ Two concepts carry the whole project:
 
 ## Betting layer
 
-`src/betting/strategies.py` holds strategies 1-6 plus the KPIs. Strategies 1-5 are non-ML (fixed stake, global and per-player martingale, delay-conditioned variants) and backtest the whole period. Strategy 6 is the only one that uses the models and the only one with a chronological split (first 80% train, last 20% evaluated). `compute_kpis_for_ml_strat` additionally tracks `max_consecutive_losses`, which is what actually kills a martingale.
+`src/betting/strategies.py` holds strategies 1-6 plus the KPIs, on DataFrames only: `src/pipeline/evaluate_strategies.py` reads the inputs and writes the 2 CSVs. Strategies 1-5 are non-ML (fixed stake, global and per-player martingale, delay-conditioned variants) and backtest the whole period. Strategy 6 is the only one that uses the models and the only one with a chronological split (first 80% train, last 20% evaluated). `compute_kpis_for_ml_strat` additionally tracks `max_consecutive_losses`, which is what actually kills a martingale.
 
 ## Conventions and known rough edges
 
@@ -86,7 +86,7 @@ Two concepts carry the whole project:
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
 - Random seeds are **not** centralised: the literal `random_state=42` sits in `models.py:20`, `models.py:23`, `split.py:4` (signature default) and `tuning.py:16`. `LogisticRegression` gets none — harmless, `lbfgs` is deterministic. Nothing in `config.py`.
 - **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee, and nothing in the repo tests it yet.
-- `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory by `create_results_dataset_for_ml_strat` (`strategies.py:498-499`). **They have not diverged**: measured 2026-11-24, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
+- `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory, ids kept, by `src/pipeline/evaluate_strategies.py`. **They have not diverged**: measured 2026-11-24 and 2026-12-29, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
 
 ## Working with me
 

@@ -1,11 +1,10 @@
-from src.betting.strategies import create_results_dataset, create_results_dataset_for_ml_strat
+from src.pipeline.evaluate_strategies import evaluate_strategies
 from src.core.logger import logger
 
 
 def main():
     logger.info("Creating results dataset...")
-    create_results_dataset()
-    create_results_dataset_for_ml_strat()
+    evaluate_strategies()
 
 
 if __name__ == "__main__":
