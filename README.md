@@ -115,13 +115,13 @@ pytest -m "not slow"    # without the regression tests
 No network access is required, and nothing is written to `data/` or `results/`.
 
 - **Unit tests** check the delay timeline, the features, the chronological split, the
-  models and the row built for a prediction (with a fake Understat) on small made-up
-  data. One of them changes the goals of a match and checks that no feature of that
-  match moves.
-- **Regression tests** rebuild the processed datasets and the model metrics in a temporary
-  folder, and compare them byte for byte with `tests/regression/expected_outputs.json`. They
-  assume the versions of `requirements-lock.txt`. The grid search and the strategy backtests
-  are not covered.
+  models, the betting engine, its KPIs and the row built for a prediction (with a fake
+  Understat) on small made-up data. One of them changes the goals of a match and checks
+  that no feature of that match moves.
+- **Regression tests** rebuild the processed datasets, the model metrics and the strategy
+  results in a temporary folder, and compare them byte for byte with
+  `tests/regression/expected_outputs.json`. They assume the versions of
+  `requirements-lock.txt`. The grid search is not covered.
 
 ## Configuration
 

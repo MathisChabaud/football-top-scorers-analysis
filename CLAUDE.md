@@ -37,7 +37,7 @@ streamlit run src/dashboard/app.py     # dashboard
 - **A fresh clone must run `scripts.rebuild_processed` first**: `data/processed/` is untracked, so every other command fails on a missing file. Takes seconds, no network.
 - Use `python -m scripts.<name>`, never `python scripts/<name>.py`. `src` and `scripts` are installed packages: a new subfolder needs its `__init__.py`.
 - `scripts/predict.py` takes no CLI arguments: edit the `PLAYER_ID`, `MODEL_NAME` and `STARTING` module constants.
-- **Tests**: `pytest` (about 10 s; `-m "not slow"` skips the regression). `tests/unit/` and `tests/test_dashboard.py` (both pages, through Streamlit's `AppTest`) use hand-made data. `tests/regression/` rebuilds the four `data/processed/` files and the model metrics in a temp folder and compares SHA-256 with `expected_outputs.json`: update that file only in a commit that announces the change. Keep the `test_*.py` name for real tests.
+- **Tests**: `pytest` (about 10 s; `-m "not slow"` skips the regression). `tests/unit/` and `tests/test_dashboard.py` (both pages, through Streamlit's `AppTest`) use hand-made data. `tests/regression/` rebuilds the four `data/processed/` files, the model metrics and the 2 strategy CSVs in a temp folder and compares SHA-256 with `expected_outputs.json`: update that file only in a commit that announces the change. Keep the `test_*.py` name for real tests.
 
 ## Data pipeline
 
@@ -68,7 +68,7 @@ Two concepts carry the whole project:
 
 ## Betting layer
 
-`src/betting/strategies.py` holds strategies 1-6 plus the KPIs, on DataFrames only: `src/pipeline/evaluate_strategies.py` reads the inputs and writes the 2 CSVs. Strategies 1-5 are non-ML (fixed stake, global and per-player martingale, delay-conditioned variants) and backtest the whole period. Strategy 6 is the only one that uses the models and the only one with a chronological split (first 80% train, last 20% evaluated). `compute_kpis_for_ml_strat` additionally tracks `max_consecutive_losses`, which is what actually kills a martingale.
+`src/betting/` works on DataFrames only: `engine.py` (`run_martingale`, the only stake loop: `group_by` counts losses per player, `max_doublings=0` is a fixed stake; it does not sort, and the order of the bets of a day changes strategy 6), `strategies.py` (1-6: which bets, which stake, `odds` as an argument), `kpis.py` and `backtest.py` (the configurations compared in the 2 CSVs, kept there and not in `config.py`; line names derive from them, so append new ones at the end of their list). `src/pipeline/evaluate_strategies.py` reads the inputs and writes the 2 CSVs. Strategies 1-5 are non-ML (fixed stake, global and per-player martingale, delay-conditioned variants) and backtest the whole period. Strategy 6 is the only one that uses the models and the only one with a chronological split (first 80% train, last 20% evaluated). `compute_kpis_for_ml_strat` additionally tracks `max_consecutive_losses`, which is what actually kills a martingale.
 
 ## Conventions and known rough edges
 
@@ -85,7 +85,7 @@ Two concepts carry the whole project:
 - `scripts.evaluate_models` uses the random stratified split, not `train_test_split_by_date`.
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
 - Random seeds are centralised since A5: `config.RANDOM_STATE` (42) is used by `models.py`, `tuning.py` and `split.py` (signature default). `LogisticRegression` gets none — harmless, `lbfgs` is deterministic.
-- **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee. `tests/regression/` checks all of it except the grid search and `evaluate_strategies`.
+- **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee. `tests/regression/` checks all of it except the grid search.
 - `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory, ids kept, by `src/pipeline/evaluate_strategies.py`. **They have not diverged**: measured 2026-11-24 and 2026-12-29, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
 
 ## Working with me
