@@ -2,8 +2,9 @@ import pandas as pd
 import numpy as np
 from sklearn.preprocessing import OneHotEncoder
 from src.scraping.understat.understat_scraper import create_matches_info_dataset_with_retries, get_team_matches
-from src.processing.general_processing_functions import create_dict_matchid_teamid_metrics, create_dict_team_id_name, load_dict_json
+from src.processing.general_processing_functions import create_dict_matchid_teamid_metrics, create_dict_team_id_name
 from src.core.config import PROCESSED_DATA_DIR, LEAGUES, LAST_3_SEASONS
+from src.core.io import load_dict_json
 from src.core.logger import logger
 
 

@@ -43,7 +43,7 @@ streamlit run src/dashboard/app.py     # dashboard
 
 A strictly sequential chain of files on disk, no in-memory orchestration: each step reads what the previous one wrote, so order matters and a failed step silently poisons everything downstream.
 
-**`src/pipeline.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them.
+**`src/pipeline/data.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them.
 
 - `SCRAPE_STEPS` / `scrape()` — 3 network steps: `update_raw_data` → the 3 raw CSVs; `refresh_match_league_mapping` → `match_league_map.json`; `create_team_mappings` → `team_id_mapping.json` + `all_team_metrics_before_match.json`.
 - `REBUILD_STEPS` / `rebuild()` — 4 offline steps, in order: `build_clean_players_dataset` → `all_players_data_clean.csv` (dashboard only); `create_matches_goals_dataset` → `matches_goals_top50_last3seasons.csv`; `create_delay_score_dataset` → `top50_players_delay_score.csv`; `create_clean_features_dataset` → `clean_features_dataset.csv` (ML-ready, target = `scored`).

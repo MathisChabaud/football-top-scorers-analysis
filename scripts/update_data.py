@@ -1,4 +1,4 @@
-from src.pipeline import SCRAPE_STEPS, REBUILD_STEPS, scrape, rebuild
+from src.pipeline.data import SCRAPE_STEPS, REBUILD_STEPS, scrape, rebuild
 from src.core.logger import logger
 
 

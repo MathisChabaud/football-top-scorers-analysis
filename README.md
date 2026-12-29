@@ -40,11 +40,11 @@ football-top-scorers-analysis/
 │   └── predict.py
 │
 ├── src/
-│   ├── pipeline.py             # step tables + scrape() / rebuild()
 │   ├── core/
 │   ├── betting/
 │   ├── dashboard/
 │   ├── ml/
+│   ├── pipeline/               # data.py: step tables + scrape() / rebuild()
 │   ├── processing/
 │   └── scraping/
 │
@@ -159,7 +159,7 @@ This script runs both halves of the pipeline in turn:
    `all_team_metrics_before_match.json`.
 2. `rebuild()` — the same four offline steps as `scripts.rebuild_processed`.
 
-Both halves live in `src/pipeline.py`, which holds the single definition of the
+Both halves live in `src/pipeline/data.py`, which holds the single definition of the
 step order (`SCRAPE_STEPS` and `REBUILD_STEPS`) plus `scrape()` and `rebuild()`.
 
 > **This script overwrites `data/raw/`, which cannot currently be re-scraped.**

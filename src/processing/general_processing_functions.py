@@ -1,33 +1,9 @@
 import pandas as pd
 import numpy as np
-import json
 import os
 from src.scraping.understat.understat_scraper import get_match_data
 from src.core.config import DICTS_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR
-from src.core.logger import logger
-
-
-def save_dict_json(dictionary, dict_name, directory=DICTS_DIR):
-    """
-    Save a dictionary as a JSON file with the specified name.
-    Written to DICTS_DIR unless another directory is given (e.g. RESULTS_DIR).
-    """
-
-    filepath = f"{directory}/{dict_name}.json"
-    with open(filepath, 'w', encoding='utf-8') as f:
-        json.dump(dictionary, f, ensure_ascii=False, indent=4)
-    logger.info(f"Dictionary saved to {filepath}")
-
-
-def load_dict_json(dict_name):
-    """
-    Load a dictionary from a JSON file with the specified name.
-    """
-
-    filepath = f"{DICTS_DIR}/{dict_name}.json"
-    with open(filepath, 'r', encoding='utf-8') as f:
-        return json.load(f)
-    logger.info(f"Dictionary loaded from {filepath}")
+from src.core.io import load_dict_json, save_dict_json
 
 
 def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/match_league_map.json"):

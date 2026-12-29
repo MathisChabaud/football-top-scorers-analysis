@@ -3,7 +3,7 @@ from sklearn.model_selection import StratifiedKFold, GridSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import fbeta_score, make_scorer
-from src.processing.general_processing_functions import save_dict_json
+from src.core.io import save_dict_json
 from src.ml.models import get_model
 from src.core.config import BETA
 

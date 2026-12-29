@@ -2,7 +2,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
-from src.processing.general_processing_functions import load_dict_json
+from src.core.io import load_dict_json
 
 
 def get_model(model_name, params):

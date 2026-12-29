@@ -1,6 +1,6 @@
 import argparse
 
-from src.pipeline import check_rebuild_inputs, planned_rebuild_writes, rebuild
+from src.pipeline.data import check_rebuild_inputs, planned_rebuild_writes, rebuild
 from src.core.logger import logger
 
 

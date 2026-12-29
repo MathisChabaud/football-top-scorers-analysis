@@ -3,7 +3,7 @@ from sklearn.metrics import accuracy_score, fbeta_score, precision_score, recall
 from src.ml.split import classic_train_test_split
 from src.ml.tuning import compute_and_save_best_parameters
 from src.ml.models import train_and_predict
-from src.processing.general_processing_functions import save_dict_json
+from src.core.io import save_dict_json
 from src.core.config import BETA, REL_THR, RESULTS_DIR
 from src.core.logger import logger
 
