@@ -5,7 +5,7 @@ from src.core.io import load_best_params
 from src.core.logger import logger
 from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
-from src.processing.ml_features_processing import load_and_prepare_new_data
+from src.processing.inference import load_and_prepare_new_data
 
 
 def predict_next_match(player_id, model_name):

@@ -28,18 +28,3 @@ def build_clean_players_dataset():
 
     # Save processed dataset
     df.to_csv(f"{PROCESSED_DATA_DIR}/all_players_data_clean.csv", index=False)
-
-
-def color_delay(val):
-    """
-    Colors the delay column in the dashboard based on the value.
-    """
-
-    if val <= -1:
-        return "background-color: green"
-    elif val <= 0:
-        return "background-color: yellow"
-    elif val <= 1:
-        return "background-color: orange"
-    else:
-        return "background-color: red"

@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 from src.ml.models import train_and_predict
 from src.ml.split import train_test_split_by_date
-from src.processing.ml_features_processing import create_features_dataset, prepare_data_for_ml
+from src.processing.features import create_features_dataset, prepare_data_for_ml
 from src.core.config import PROCESSED_DATA_DIR, ODDS, RAW_DATA_DIR, RESULTS_DIR, STAKE, REL_THR
 from src.core.io import load_best_params
 

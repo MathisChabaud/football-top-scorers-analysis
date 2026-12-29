@@ -3,11 +3,12 @@ from functools import partial
 
 import pandas as pd
 
-from src.scraping.understat.understat_scraper import update_raw_data
-from src.processing.dashboard_data_processing import build_clean_players_dataset
-from src.processing.general_processing_functions import update_match_league_mapping, create_matches_goals_dataset
-from src.processing.delay_score_processing import create_delay_score_dataset
-from src.processing.ml_features_processing import create_clean_features_dataset, create_team_mappings
+from src.scraping.understat import update_raw_data, update_match_league_mapping, create_team_metrics_dataset
+from src.processing.players import build_clean_players_dataset
+from src.processing.matches_goals import create_matches_goals_dataset
+from src.processing.delay import create_delay_score_dataset
+from src.processing.team_metrics import create_dict_matchid_teamid_metrics, create_dict_team_id_name, create_team_features_before_match
+from src.processing.features import create_clean_features_dataset
 from src.core.config import RAW_DATA_DIR, PROCESSED_DATA_DIR, DICTS_DIR
 from src.core.logger import logger
 
@@ -22,6 +23,18 @@ def refresh_match_league_mapping():
 
     df_matches = pd.read_csv(f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv")
     update_match_league_mapping(df_matches)
+
+
+def create_team_mappings():
+    """
+    Create mappings for team IDs and team metrics to facilitate feature engineering.
+    """
+
+    df_team_metrics = create_team_metrics_dataset()
+    create_dict_team_id_name(df_team_metrics)
+
+    df_team_metrics_before_match = create_team_features_before_match(df_team_metrics)
+    create_dict_matchid_teamid_metrics(df_team_metrics_before_match)
 
 
 # Network half. Each entry is (label, callable, [files written]).

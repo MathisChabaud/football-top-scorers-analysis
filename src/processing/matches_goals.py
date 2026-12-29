@@ -1,58 +1,7 @@
 import pandas as pd
 import numpy as np
-import os
-from src.scraping.understat.understat_scraper import get_match_data
-from src.core.config import DICTS_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR
-from src.core.io import load_dict_json, save_dict_json
-
-
-def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/match_league_map.json"):
-    """
-    Update the match_league_map dictionary based on the current matches data.
-    """
-
-    # Load existing dictionary or create a new one if it doesn't exist
-    if os.path.exists(path):
-        match_league_map = load_dict_json("match_league_map")
-    else:
-        match_league_map = {}
-
-    current_match_ids = set(df_matches["id"].astype(str).unique())
-    existing_match_ids = set(match_league_map.keys())
-
-    # Add missing keys
-    missing_ids = current_match_ids - existing_match_ids
-
-    dict_league = {
-        "EPL": "EPL",
-        "La liga": "La_Liga",
-        "Bundesliga": "Bundesliga",
-        "Serie A": "Serie_A",
-        "Ligue 1": "Ligue_1"
-    }
-
-    for match_id in missing_ids:
-
-        match_data = get_match_data(match_id)
-
-        if len(match_data) > 0 and "league" in match_data.columns:
-            league = match_data["league"].iloc[0]
-            match_league_map[match_id] = dict_league.get(league, league)
-
-        else:
-            match_league_map[match_id] = None
-
-    # Remove extra keys
-
-    extra_ids = existing_match_ids - current_match_ids
-
-    for match_id in extra_ids:
-        del match_league_map[match_id]
-
-    # Save updated dictionary
-    save_dict_json(match_league_map, "match_league_map")
-
-    return match_league_map
+from src.core.config import RAW_DATA_DIR, PROCESSED_DATA_DIR
+from src.core.io import load_dict_json
 
 
 def determine_h_a(row):
@@ -174,31 +123,3 @@ def create_matches_goals_dataset(save=False):
         df_matches_goals.to_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv", index=False)
 
     return df_matches_goals
-
-
-def create_dict_team_id_name(df_team_metrics):
-    """
-    Create a dictionary mapping team names to team IDs from the team metrics dataframe.
-    """
-
-    team_name_to_id = df_team_metrics.drop_duplicates(subset='team_name', keep='last').set_index('team_name')['team_id'].to_dict()
-    
-    save_dict_json(team_name_to_id, "team_id_mapping")
-
-    return team_name_to_id
-
-
-def create_dict_matchid_teamid_metrics(df_team_metrics_before_match):
-    """
-    Create a dictionary mapping a composite key of match_id and team_id to the corresponding team metrics before the match.
-    """
-
-    # Create composite key
-    df_team_metrics_before_match['composite_key'] = df_team_metrics_before_match['match_id'].astype(str) + "_" + df_team_metrics_before_match['team_id'].astype(str)
-    
-    # Convert to dictionary
-    dict_metrics = df_team_metrics_before_match.set_index('composite_key').to_dict(orient='index')
-    
-    save_dict_json(dict_metrics, "all_team_metrics_before_match")
-
-    return dict_metrics

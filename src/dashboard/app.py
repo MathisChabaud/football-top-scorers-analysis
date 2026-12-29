@@ -8,7 +8,7 @@ sys.path.insert(0, str(root_dir))
 import streamlit as st
 import numpy as np
 import pandas as pd
-from src.processing.dashboard_data_processing import color_delay
+from src.dashboard.formatting import color_delay
 from src.core.config import REL_THR
 
 # -----------------------------

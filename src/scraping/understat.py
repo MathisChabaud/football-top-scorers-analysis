@@ -1,9 +1,12 @@
+import os
 import random
 import time
 import pandas as pd
 from understatapi import UnderstatClient
 from understatapi.exceptions import InvalidMatch
-from src.core.config import SEASONS, LEAGUES, YEAR, RAW_DATA_DIR
+from src.processing.team_metrics import calculate_team_metrics_global
+from src.core.config import SEASONS, LAST_3_SEASONS, LEAGUES, YEAR, RAW_DATA_DIR, DICTS_DIR
+from src.core.io import load_dict_json, save_dict_json
 from src.core.logger import logger
 
 
@@ -256,3 +259,80 @@ def create_matches_info_dataset_with_retries(league, season, retries=3):
         f"Failed after {retries} retries "
         f"for {league} {season}"
     )
+
+
+def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/match_league_map.json"):
+    """
+    Update the match_league_map dictionary based on the current matches data.
+    """
+
+    # Load existing dictionary or create a new one if it doesn't exist
+    if os.path.exists(path):
+        match_league_map = load_dict_json("match_league_map")
+    else:
+        match_league_map = {}
+
+    current_match_ids = set(df_matches["id"].astype(str).unique())
+    existing_match_ids = set(match_league_map.keys())
+
+    # Add missing keys
+    missing_ids = current_match_ids - existing_match_ids
+
+    dict_league = {
+        "EPL": "EPL",
+        "La liga": "La_Liga",
+        "Bundesliga": "Bundesliga",
+        "Serie A": "Serie_A",
+        "Ligue 1": "Ligue_1"
+    }
+
+    for match_id in missing_ids:
+
+        match_data = get_match_data(match_id)
+
+        if len(match_data) > 0 and "league" in match_data.columns:
+            league = match_data["league"].iloc[0]
+            match_league_map[match_id] = dict_league.get(league, league)
+
+        else:
+            match_league_map[match_id] = None
+
+    # Remove extra keys
+
+    extra_ids = existing_match_ids - current_match_ids
+
+    for match_id in extra_ids:
+        del match_league_map[match_id]
+
+    # Save updated dictionary
+    save_dict_json(match_league_map, "match_league_map")
+
+    return match_league_map
+
+
+def create_team_metrics_dataset():
+    """
+    For each league and season, create a dataset with team metrics for each match and team.
+    """
+
+    all_team_metrics = []
+    for league in LEAGUES:
+        for season in LAST_3_SEASONS:
+            logger.info(f"Processing {league} {season}")
+
+            try:
+                df = create_matches_info_dataset_with_retries(league, season)
+
+            except RuntimeError as e:
+                logger.error(str(e))
+
+            if df is None: 
+                logger.warning( f"Skipping {league} {season} due to an unexpected error" )
+                continue
+
+            df_team_metrics = calculate_team_metrics_global(df)
+            all_team_metrics.append(df_team_metrics)
+
+    df_all_team_metrics = pd.concat(all_team_metrics, ignore_index=True)
+
+    return df_all_team_metrics
