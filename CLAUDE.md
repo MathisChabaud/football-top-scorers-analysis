@@ -19,7 +19,7 @@ The repo lives in WSL (Ubuntu) and runs on the `.venv` virtualenv there (Python 
 wsl -d Ubuntu -- bash -lc 'cd ~/git/football-top-scorers-analysis && .venv/bin/python -m scripts.rebuild_processed --dry-run'
 ```
 
-Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements-lock.txt` and `pip install -e . --no-deps`. `pyproject.toml` declares the direct dependencies (soft ranges, extras `dev` and `notebooks`); the lock pins everything. A new dependency goes in both. Lint with `ruff check src scripts` (F rules only).
+Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements-lock.txt` and `pip install -e . --no-deps`. `pyproject.toml` declares the direct dependencies (soft ranges, extras `dev` and `notebooks`); the lock pins everything. A new dependency goes in both. Lint with `ruff check src scripts tests` (F rules only).
 
 ## Commands
 
@@ -37,7 +37,7 @@ streamlit run src/dashboard/app.py     # dashboard
 - **A fresh clone must run `scripts.rebuild_processed` first**: `data/processed/` is untracked, so every other command fails on a missing file. Takes seconds, no network.
 - Use `python -m scripts.<name>`, never `python scripts/<name>.py`. `src` and `scripts` are installed packages: a new subfolder needs its `__init__.py`.
 - `scripts/predict.py` takes no CLI arguments: edit the `PLAYER_ID` and `MODEL_NAME` module constants.
-- **There is no test suite.** pytest is installed but collects nothing. Keep the `test_*.py` name for real tests: the strategy module was called `test_strategy.py` until chantier A0, and pytest failed collecting it.
+- **Tests**: `pytest` (about 10 s; `-m "not slow"` skips the regression). `tests/unit/` uses hand-made data. `tests/regression/` rebuilds the four `data/processed/` files and the model metrics in a temp folder and compares SHA-256 with `expected_outputs.json`: update that file only in a commit that announces the change. Keep the `test_*.py` name for real tests.
 
 ## Data pipeline
 
@@ -56,7 +56,7 @@ Two concepts carry the whole project:
 - **`reliability_score`** (`create_delay_score_dataset`): `0.50·avg_delay + 0.30·std_delay + 0.20·big_drought_freq`, each min-max scaled then inverted so higher = more regular scorer. `config.REL_THR` (0.73) filters players for **both** ML training and the backtests, so changing it moves every downstream number.
 - `all_team_metrics_before_match.json` is keyed by `"{match_id}_{team_id}"` and holds each team's pre-match cumulative form; the feature builder joins on it for the player's team and again for the opponent.
 
-**Tracking.** `data/raw/` and `data/dictionaries/` are committed on purpose (1-6 MB, not re-scrapable). `data/processed/` is **not** tracked — fully regenerable by `scripts.rebuild_processed`; never re-add it. `results/` **is** tracked and holds the four published outputs (`best_ml_params.json`, `model_evaluation_results.json`, the 2 strategy CSVs); `save_dict_json` and `load_dict_json` (`src/core/io.py`) use `DICTS_DIR` unless given `directory=RESULTS_DIR`. The tag `baseline-before-refactor` is the non-regression reference. The four offline artifacts are deterministic (rebuilt identically, 2026-11-26), so `rebuild_processed --out-dir tmp/<x>` + `cmp` works as a regression check.
+**Tracking.** `data/raw/` and `data/dictionaries/` are committed on purpose (1-6 MB, not re-scrapable). `data/processed/` is **not** tracked — fully regenerable by `scripts.rebuild_processed`; never re-add it. `results/` **is** tracked and holds the four published outputs (`best_ml_params.json`, `model_evaluation_results.json`, the 2 strategy CSVs); `save_dict_json` and `load_dict_json` (`src/core/io.py`) use `DICTS_DIR` unless given `directory=RESULTS_DIR`. The tag `baseline-before-refactor` is the non-regression reference. The four offline artifacts are deterministic (rebuilt identically, 2026-11-26), which `pytest tests/regression` checks.
 
 ## ML layer
 
@@ -85,7 +85,7 @@ Two concepts carry the whole project:
 - `scripts.evaluate_models` uses the random stratified split, not `train_test_split_by_date`.
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
 - Random seeds are centralised since A5: `config.RANDOM_STATE` (42) is used by `models.py`, `tuning.py` and `split.py` (signature default). `LogisticRegression` gets none — harmless, `lbfgs` is deterministic.
-- **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee, and nothing in the repo tests it yet.
+- **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee. `tests/regression/` checks all of it except the grid search and `evaluate_strategies`.
 - `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory, ids kept, by `src/pipeline/evaluate_strategies.py`. **They have not diverged**: measured 2026-11-24 and 2026-12-29, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
 
 ## Working with me

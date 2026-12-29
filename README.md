@@ -48,6 +48,10 @@ football-top-scorers-analysis/
 │   ├── processing/
 │   └── scraping/
 │
+├── tests/
+│   ├── unit/                   # hand-made data, expected values computed by hand
+│   └── regression/             # rebuilds the real datasets and compares their fingerprints
+│
 ├── notebooks/                  # Jupyter notebooks for exploration
 │
 ├── pyproject.toml              # Package definition & direct dependencies
@@ -98,6 +102,23 @@ strategy backtests all run.
 
 > Once the project is installed (step 3), the `python3 -m scripts.*` commands run from
 > any folder. The dashboard must be started from the repository root.
+
+## Tests
+
+```bash
+pytest                  # everything, about 10 seconds
+pytest -m "not slow"    # without the regression tests
+```
+
+No network access is required, and nothing is written to `data/` or `results/`.
+
+- **Unit tests** check the delay timeline, the features, the chronological split and the
+  models on small made-up data. One of them changes the goals of a match and checks that
+  no feature of that match moves.
+- **Regression tests** rebuild the processed datasets and the model metrics in a temporary
+  folder, and compare them byte for byte with `tests/regression/expected_outputs.json`. They
+  assume the versions of `requirements-lock.txt`. The grid search and the strategy backtests
+  are not covered.
 
 ## Configuration
 
