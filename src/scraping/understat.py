@@ -57,20 +57,6 @@ def get_player_shots(player_id):
     return pd.DataFrame(shots)
 
 
-def get_player_seasons(player_id):
-    """
-    Get season data for a specific player.
-    """
-
-    understat = UnderstatClient()
-
-    player = understat.player(player=str(player_id))
-
-    seasons = player.get_season_data()['season']
-
-    return seasons
-
-
 def get_match_data(match_id):
     """
     Get detailed match data for a specific match.
@@ -211,18 +197,23 @@ def update_raw_data():
 
     top_scorers_df = create_top_n_european_scorers_dataset(top_n=50, nb_seasons=4)
 
-    goals_df = create_players_goals_dataset(top_scorers_df, nb_seasons=4)
+    create_players_goals_dataset(top_scorers_df, nb_seasons=4)
 
-    matches_df = create_players_matches_dataset(top_scorers_df, nb_seasons=4)
+    create_players_matches_dataset(top_scorers_df, nb_seasons=4)
 
 
 def create_matches_info_dataset(league, season):
     """
     Create a dataset containing detailed information about all matches in a specific league and season.
+    Return None if the season has fixtures but no completed match yet.
     """
 
     df_league_matches = get_league_matches(league, season)
     df_league_matches = df_league_matches[df_league_matches['isResult'] == True]
+
+    if df_league_matches.empty:
+        return None
+
     match_ids = df_league_matches['id'].tolist()
     match_data_list = []
     for match_id in match_ids:
@@ -236,6 +227,7 @@ def create_matches_info_dataset(league, season):
 def create_matches_info_dataset_with_retries(league, season, retries=3):
     """
     create_matches_info_dataset with retries to handle potential rate limits or temporary issues with the Understat API.
+    Raise RuntimeError once the retries are exhausted. Any other error is raised at once.
     """
 
     for attempt in range(retries):
@@ -248,13 +240,6 @@ def create_matches_info_dataset_with_retries(league, season, retries=3):
                 f"Attempt {attempt + 1}/{retries} failed "
                 f"for {league} {season}: {e}"
             )
-    
-        except Exception as e:
-            logger.exception(
-                f"Unexpected error for "
-                f"{league} {season}"
-            )
-            return None
 
         sleep_time = random.uniform(2, 5)
         logger.info(f"Sleeping {sleep_time:.2f}s before retry")
@@ -266,13 +251,13 @@ def create_matches_info_dataset_with_retries(league, season, retries=3):
     )
 
 
-def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/{MATCH_LEAGUE_MAP_JSON}.json"):
+def update_match_league_mapping(df_matches):
     """
     Update the match_league_map dictionary based on the current matches data.
     """
 
     # Load existing dictionary or create a new one if it doesn't exist
-    if os.path.exists(path):
+    if os.path.exists(f"{DICTS_DIR}/{MATCH_LEAGUE_MAP_JSON}.json"):
         match_league_map = load_dict_json(MATCH_LEAGUE_MAP_JSON)
     else:
         match_league_map = {}
@@ -310,6 +295,8 @@ def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/{MATCH_LEAGUE_MAP
 def create_team_metrics_dataset():
     """
     For each league and season, create a dataset with team metrics for each match and team.
+    A league and season that cannot be scraped stops everything: the caller overwrites
+    all_team_metrics_before_match.json, and an incomplete file is useless to the rebuild.
     """
 
     all_team_metrics = []
@@ -317,14 +304,10 @@ def create_team_metrics_dataset():
         for season in LAST_3_SEASONS:
             logger.info(f"Processing {league} {season}")
 
-            try:
-                df = create_matches_info_dataset_with_retries(league, season)
+            df = create_matches_info_dataset_with_retries(league, season)
 
-            except RuntimeError as e:
-                logger.error(str(e))
-
-            if df is None: 
-                logger.warning( f"Skipping {league} {season} due to an unexpected error" )
+            if df is None:
+                logger.warning(f"Skipping {league} {season}: no completed match yet")
                 continue
 
             df_team_metrics = calculate_team_metrics_global(df)
