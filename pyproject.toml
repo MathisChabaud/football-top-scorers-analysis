@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "football-top-scorers-analysis"
+version = "0.1.0"
+description = "Predict whether a top European scorer will score in the next match, and backtest betting strategies on it"
+readme = "README.md"
+requires-python = ">=3.10"
+# Direct dependencies only. Lower bounds are the versions pinned in
+# requirements-lock.txt, the only ones the project has been run with.
+dependencies = [
+    "numpy>=2.2,<3",
+    "pandas>=2.3,<3",
+    "scikit-learn>=1.7,<2",
+    "streamlit>=1.56,<2",
+    "understatapi>=0.7.1,<0.8",
+    "xgboost>=3.2,<4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.2",
+    "pytest-mock>=3.6",
+    "ruff>=0.17",
+]
+notebooks = [
+    "ipykernel>=7.3",
+    "matplotlib>=3.10,<4",
+    "seaborn>=0.13,<0.14",
+]
+
+# Listed explicitly: setuptools refuses to guess when several top-level folders
+# (data, results, notebooks...) sit next to the code.
+[tool.setuptools.packages.find]
+include = ["src*", "scripts*"]
+namespaces = false
+
+[tool.ruff.lint]
+select = ["F"]
