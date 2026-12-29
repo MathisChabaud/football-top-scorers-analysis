@@ -112,9 +112,10 @@ pytest -m "not slow"    # without the regression tests
 
 No network access is required, and nothing is written to `data/` or `results/`.
 
-- **Unit tests** check the delay timeline, the features, the chronological split and the
-  models on small made-up data. One of them changes the goals of a match and checks that
-  no feature of that match moves.
+- **Unit tests** check the delay timeline, the features, the chronological split, the
+  models and the row built for a prediction (with a fake Understat) on small made-up
+  data. One of them changes the goals of a match and checks that no feature of that
+  match moves.
 - **Regression tests** rebuild the processed datasets and the model metrics in a temporary
   folder, and compare them byte for byte with `tests/regression/expected_outputs.json`. They
   assume the versions of `requirements-lock.txt`. The grid search and the strategy backtests
@@ -231,7 +232,7 @@ python3 -m scripts.predict
 ```
 
 - The model is trained on all available data (filtered by `reliability_score ≥ REL_THR`)
-- Features for the upcoming match are saved to `data/processed/new_data.csv`
+- The next match is read from Understat, so this script needs the network. It stops with an explicit message if the player's team has no upcoming match, and writes no file
 - Output includes prediction (1 (will score) or 0 (will not score)) and probability (confidence score between 0 and 1)
 
 ### Betting Strategies

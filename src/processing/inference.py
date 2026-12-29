@@ -1,26 +1,17 @@
-import pandas as pd
-from src.scraping.understat import get_team_matches
 from src.processing.features import create_features_dataset, prepare_data_for_ml
-from src.core.config import (
-    PROCESSED_DATA_DIR, LAST_3_SEASONS,
-    MATCHES_GOALS_FILE, DELAY_SCORE_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
-)
-from src.core.io import load_dict_json
-from src.core.logger import get_logger
-
-logger = get_logger(__name__)
+from src.core.config import LAST_3_SEASONS
 
 
-def load_new_data(player_id):
+def load_new_data(player_id, df_matches_goals, df_delay_score, team_mapping, team_metrics, match_provider):
     """
-    Prepare and load features for the next match of a given player.
+    Prepare the features for the next match of a given player, as a single row.
+    Raise a ValueError if the player's team has no upcoming match.
+
+    team_mapping, team_metrics: the same dicts as in create_features_dataset.
+    match_provider: function (team name, season) -> DataFrame, one row per match of the team.
+    The real one is get_team_matches, in src/scraping/understat.py; the tests give a fake one.
     """
 
-    # load all necessary data
-    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/{MATCHES_GOALS_FILE}")
-    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/{DELAY_SCORE_FILE}")
-    team_mapping = load_dict_json(TEAM_ID_MAPPING_JSON)
-    team_metrics = load_dict_json(TEAM_METRICS_JSON)
     df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
 
     # Player data
@@ -29,14 +20,16 @@ def load_new_data(player_id):
     player_team = last_player_row["player_team"]
 
     # Next match
-    team_matches = get_team_matches(player_team, LAST_3_SEASONS[0])
-    
-    try:
-        next_match = team_matches[team_matches["isResult"] == False].sort_values("datetime").iloc[0]
-    except IndexError:
-        logger.warning("No upcoming match found for player %d", player_id)
-        return None
-    
+    team_matches = match_provider(player_team, LAST_3_SEASONS[0])
+
+    # An empty table has no "isResult" column, so this case is tested first
+    if team_matches.empty or team_matches["isResult"].all():
+        raise ValueError(
+            f"No upcoming match found for {player_team} (player {player_id}) in season {LAST_3_SEASONS[0]}."
+        )
+
+    next_match = team_matches[team_matches["isResult"] == False].sort_values("datetime").iloc[0]
+
     is_home = next_match["side"] == "h"
     player_team_id = (next_match["h"]["id"] if is_home else next_match["a"]["id"])
     opponent = next_match["a"] if is_home else next_match["h"]
@@ -46,7 +39,7 @@ def load_new_data(player_id):
     # Last completed matches
 
     def get_last_match(team_name, before_date):
-        matches = get_team_matches(team_name, LAST_3_SEASONS[0])
+        matches = match_provider(team_name, LAST_3_SEASONS[0])
         match_id = (matches[matches["datetime"] < before_date].iloc[-1]["id"])
         return matches[matches["id"] == match_id].iloc[0]
 
@@ -115,29 +108,9 @@ def load_new_data(player_id):
     return new_data
 
 
-def prepare_new_data_for_prediction(new_data, skip_ids=True, save_features=False):
+def prepare_new_data_for_prediction(new_data, skip_ids=True):
     """
     Prepare the new data for prediction, with the function that prepares the training data: same columns, same order.
     """
 
-    # the ids are dropped below, after the file is written
-    new_data = prepare_data_for_ml(new_data, skip_ids=False)
-
-    if save_features:
-        new_data.to_csv(f"{PROCESSED_DATA_DIR}/new_data.csv", index=False)
-
-    if skip_ids:
-        new_data = new_data.drop(columns=['match_id', 'date', 'player_id'])
-
-    return new_data
-
-
-def load_and_prepare_new_data(player_id):
-    """
-    Load and prepare the new data for prediction for a given player ID.
-    """
-
-    new_data = load_new_data(player_id)
-    prepared_data = prepare_new_data_for_prediction(new_data, skip_ids=True, save_features=True)
-
-    return prepared_data
+    return prepare_data_for_ml(new_data, skip_ids=skip_ids)

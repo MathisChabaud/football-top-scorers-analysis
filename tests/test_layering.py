@@ -10,9 +10,6 @@ from src.core.config import PROJECT_ROOT
 
 PURE_FOLDERS = ["processing", "ml", "betting"]
 
-# Still calls the scraper and reads its own files, until chantier A8
-NOT_PURE_YET = ["src.processing.inference"]
-
 FORBIDDEN = ("understatapi", "src.scraping", "src.pipeline", "src.core.io")
 
 # Runs in a new interpreter: in this one, another test may have loaded understatapi already.
@@ -30,14 +27,12 @@ for name in sys.argv[1:]:
 def pure_modules():
     """Read from the folders, so a new module is checked without editing this file."""
 
-    modules = [
+    return [
         f"src.{folder}.{path.stem}"
         for folder in PURE_FOLDERS
         for path in sorted((PROJECT_ROOT / "src" / folder).glob("*.py"))
         if path.stem != "__init__"
     ]
-
-    return [module for module in modules if module not in NOT_PURE_YET]
 
 
 def test_pure_modules_load_neither_scraping_nor_file_access():

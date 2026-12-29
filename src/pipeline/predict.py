@@ -1,11 +1,15 @@
 import pandas as pd
 
-from src.core.config import PROCESSED_DATA_DIR, CLEAN_FEATURES_FILE
-from src.core.io import load_best_params
+from src.core.config import (
+    PROCESSED_DATA_DIR,
+    CLEAN_FEATURES_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
+)
+from src.core.io import load_best_params, load_dict_json
 from src.core.logger import get_logger
 from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
-from src.processing.inference import load_and_prepare_new_data
+from src.processing.inference import load_new_data, prepare_new_data_for_prediction
+from src.scraping.understat import get_team_matches
 
 logger = get_logger(__name__)
 
@@ -13,7 +17,7 @@ logger = get_logger(__name__)
 def predict_next_match(player_id, model_name):
     """
     Predict whether a player will score in their next match, and log the result.
-    Needs the network: the next match is read from Understat.
+    Needs the network: the next match is read from Understat. Writes nothing.
     """
 
     # Loaded first, to fail before any training or HTTP call if they are missing
@@ -22,7 +26,16 @@ def predict_next_match(player_id, model_name):
     df_features = pd.read_csv(f"{PROCESSED_DATA_DIR}/{CLEAN_FEATURES_FILE}")
     df_train = filter_players_by_reliability(df_features)
     X_train, y_train = df_train.drop(columns=["scored"]), df_train["scored"]
-    new_X = load_and_prepare_new_data(player_id=player_id)
+
+    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/{MATCHES_GOALS_FILE}")
+    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/{DELAY_SCORE_FILE}")
+    team_mapping = load_dict_json(TEAM_ID_MAPPING_JSON)
+    team_metrics = load_dict_json(TEAM_METRICS_JSON)
+
+    new_data = load_new_data(
+        player_id, df_matches_goals, df_delay_score, team_mapping, team_metrics, match_provider=get_team_matches
+    )
+    new_X = prepare_new_data_for_prediction(new_data)
 
     y_pred, y_proba = train_and_predict(X_train, y_train, new_X, model_name, params)
 
