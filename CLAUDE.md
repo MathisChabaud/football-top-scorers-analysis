@@ -19,7 +19,7 @@ The repo lives in WSL (Ubuntu) and runs on the `.venv` virtualenv there (Python 
 wsl -d Ubuntu -- bash -lc 'cd ~/git/football-top-scorers-analysis && .venv/bin/python -m scripts.rebuild_processed --dry-run'
 ```
 
-Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements.txt`.
+Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements-lock.txt` and `pip install -e . --no-deps`. `pyproject.toml` declares the direct dependencies (soft ranges, extras `dev` and `notebooks`); the lock pins everything. A new dependency goes in both. Lint with `ruff check src scripts` (F rules only).
 
 ## Commands
 
@@ -35,7 +35,7 @@ streamlit run src/dashboard/app.py     # dashboard
 ```
 
 - **A fresh clone must run `scripts.rebuild_processed` first**: `data/processed/` is untracked, so every other command fails on a missing file. Takes seconds, no network.
-- Use `python -m scripts.<name>`, never `python scripts/<name>.py`. There is **no `__init__.py` anywhere**; `src` and `scripts` resolve only because the root is on `sys.path`.
+- Use `python -m scripts.<name>`, never `python scripts/<name>.py`. `src` and `scripts` are installed packages: a new subfolder needs its `__init__.py`.
 - `scripts/predict.py` takes no CLI arguments: edit the `PLAYER_ID` and `MODEL_NAME` module constants.
 - **There is no test suite.** pytest is installed but collects nothing. Keep the `test_*.py` name for real tests: the strategy module was called `test_strategy.py` until chantier A0, and pytest failed collecting it.
 

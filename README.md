@@ -50,7 +50,8 @@ football-top-scorers-analysis/
 │
 ├── notebooks/                  # Jupyter notebooks for exploration
 │
-├── requirements.txt            # Python dependencies
+├── pyproject.toml              # Package definition & direct dependencies
+├── requirements-lock.txt       # Exact versions used to produce the results
 ├── .gitignore                  
 └── README.md
 ```
@@ -64,18 +65,24 @@ git clone https://github.com/MathisChabaud/football-top-scorers-analysis.git
 cd football-top-scorers-analysis
 ```
 
-2. **Create and activate a virtual environment**
+2. **Create and activate a virtual environment** (Python 3.10 or later)
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-3. **Install dependencies**
+3. **Install the dependencies, then the project itself**
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-lock.txt
+pip install -e . --no-deps
 ```
+
+The lock file pins the exact versions behind the published results (Python 3.10,
+Linux), plus the test and notebook tools. `pyproject.toml` declares the direct
+dependencies with looser ranges: `pip install -e ".[dev,notebooks]"` installs from
+those instead, without guaranteeing identical results.
 
 4. **Rebuild the processed datasets**
 
