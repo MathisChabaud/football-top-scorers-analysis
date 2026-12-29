@@ -50,7 +50,9 @@ football-top-scorers-analysis/
 │
 ├── tests/
 │   ├── unit/                   # hand-made data, expected values computed by hand
-│   └── regression/             # rebuilds the real datasets and compares their fingerprints
+│   ├── regression/             # rebuilds the real datasets and compares their fingerprints
+│   ├── test_dashboard.py       # runs both pages of the dashboard on hand-made data
+│   └── test_layering.py        # processing/, ml/ and betting/ stay free of network and file access
 │
 ├── notebooks/                  # Jupyter notebooks for exploration
 │
@@ -100,8 +102,8 @@ python3 -m scripts.rebuild_processed
 Takes a few seconds. After this, the dashboard, the model evaluation and the
 strategy backtests all run.
 
-> Once the project is installed (step 3), the `python3 -m scripts.*` commands run from
-> any folder. The dashboard must be started from the repository root.
+> Once the project is installed (step 3), the `python3 -m scripts.*` commands and the
+> dashboard run from any folder.
 
 ## Tests
 

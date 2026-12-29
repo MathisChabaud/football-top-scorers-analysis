@@ -23,7 +23,7 @@ Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements-lock.
 
 ## Commands
 
-Commands run from any folder: `src/core/config.py` builds absolute paths from `PROJECT_ROOT`. Two exceptions: run the dashboard **from the repo root** (`src/dashboard/app.py` still reads `data/processed/...` relatively, until chantier A10), and a relative `--out-dir` follows the current folder.
+Commands run from any folder: `src/core/config.py` builds absolute paths from `PROJECT_ROOT`. Only a relative `--out-dir` follows the current folder.
 
 ```bash
 python -m scripts.rebuild_processed    # offline rebuild of data/processed/ (--dry-run lists targets, --out-dir writes elsewhere)
@@ -37,7 +37,7 @@ streamlit run src/dashboard/app.py     # dashboard
 - **A fresh clone must run `scripts.rebuild_processed` first**: `data/processed/` is untracked, so every other command fails on a missing file. Takes seconds, no network.
 - Use `python -m scripts.<name>`, never `python scripts/<name>.py`. `src` and `scripts` are installed packages: a new subfolder needs its `__init__.py`.
 - `scripts/predict.py` takes no CLI arguments: edit the `PLAYER_ID`, `MODEL_NAME` and `STARTING` module constants.
-- **Tests**: `pytest` (about 10 s; `-m "not slow"` skips the regression). `tests/unit/` uses hand-made data. `tests/regression/` rebuilds the four `data/processed/` files and the model metrics in a temp folder and compares SHA-256 with `expected_outputs.json`: update that file only in a commit that announces the change. Keep the `test_*.py` name for real tests.
+- **Tests**: `pytest` (about 10 s; `-m "not slow"` skips the regression). `tests/unit/` and `tests/test_dashboard.py` (both pages, through Streamlit's `AppTest`) use hand-made data. `tests/regression/` rebuilds the four `data/processed/` files and the model metrics in a temp folder and compares SHA-256 with `expected_outputs.json`: update that file only in a commit that announces the change. Keep the `test_*.py` name for real tests.
 
 ## Data pipeline
 
@@ -75,7 +75,7 @@ Two concepts carry the whole project:
 - **Never open the project's CSVs directly.** To inspect one, write a short pandas script printing `df.shape`, `df.dtypes` and `df.head(5)`, and read its output. The files are 1-6 MB.
 - **Config-first**: tunable constants (`YEAR`, `SEASONS`, `LEAGUES`, `BETA`, `REL_THR`, `RANDOM_STATE`, `MIN_PER_GOAL_FALLBACK`, `ODDS`, `STAKE`, data dirs, file names) live in `src/core/config.py`. Do not hardcode them elsewhere. A module that logs declares `logger = get_logger(__name__)` (`src/core/logger.py`), so each line names its origin.
 - `YEAR` is **one ahead** of the running season (2027 during 2026-27); season filters read `season >= YEAR - nb_seasons`.
-- Names lie about season counts: `LAST_3_SEASONS` holds **four** seasons, `update_raw_data` passes `nb_seasons=4`, and filenames still say `last3seasons`. Filenames are constants in `config.py` (the dashboard keeps two literals until A10); those of `data/raw/` cannot change, since the files cannot be scraped again.
+- Names lie about season counts: `LAST_3_SEASONS` holds **four** seasons, `update_raw_data` passes `nb_seasons=4`, and filenames still say `last3seasons`. Filenames are constants in `config.py`; those of `data/raw/` cannot change, since the files cannot be scraped again.
 - **Derived features live in one place**: `prepare_new_data_for_prediction` (inference) calls `prepare_data_for_ml` (training), so a new ratio or encoding goes in `features.py` only. A new **raw** feature still goes in two: `create_features_dataset`, and `load_new_data` in `inference.py`. That function starts from the row of the player's last match and overwrites it field by field: a forgotten field silently keeps its old value, so `tests/unit/test_inference.py` lists every column with its expected value. `starting` is an argument there (bets are placed after the lineups are announced), never copied from the last match. `LEAGUE_COLUMNS` comes from `config.LEAGUES`; a league outside that list raises.
 - Scraping is the fragile part. `create_matches_info_dataset_with_retries` absorbs Understat's spurious `InvalidMatch` rate-limit (3 attempts, 2-5 s sleep) and raises `RuntimeError` when exhausted; any other exception goes through. Either one stops `create_team_mappings` before it writes a dictionary, on purpose: skipping the league/season would replace `all_team_metrics_before_match.json` with an incomplete file. Only a season without any completed match yet is skipped. `tests/unit/test_scraping.py` checks this with a fake Understat, the only way to run this code.
 - `notebooks/` is exploratory only; nothing in the pipeline imports from it.

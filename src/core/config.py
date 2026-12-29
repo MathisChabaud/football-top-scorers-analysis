@@ -99,3 +99,11 @@ MIN_PER_GOAL_FALLBACK = 300 # minutes per goal (or per xG) of a player with none
 ODDS = 2.0
 
 STAKE = 1
+
+# =========================
+# DASHBOARD
+# =========================
+
+# Highest delay_score shown in green, yellow and orange; red above. The unit is one standard
+# deviation of the player's usual delay
+DELAY_COLOR_THRESHOLDS = (-1, 0, 1)

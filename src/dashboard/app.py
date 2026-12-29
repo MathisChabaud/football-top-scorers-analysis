@@ -1,15 +1,8 @@
-import sys
-from pathlib import Path
-
-# Add the root directory to the Python path to allow imports from src
-root_dir = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(root_dir))
-
 import streamlit as st
 import numpy as np
 import pandas as pd
 from src.dashboard.formatting import color_delay
-from src.core.config import REL_THR
+from src.core.config import CLEAN_PLAYERS_FILE, DELAY_SCORE_FILE, PROCESSED_DATA_DIR, REL_THR, SEASONS
 
 # -----------------------------
 # Config page
@@ -26,12 +19,12 @@ st.set_page_config(
 
 @st.cache_data
 def load_data_1():
-    df = pd.read_csv("data/processed/all_players_data_clean.csv")
+    df = pd.read_csv(f"{PROCESSED_DATA_DIR}/{CLEAN_PLAYERS_FILE}")
     return df
 
 @st.cache_data
 def load_data_2():
-    df = pd.read_csv("data/processed/top50_players_delay_score.csv")
+    df = pd.read_csv(f"{PROCESSED_DATA_DIR}/{DELAY_SCORE_FILE}")
     return df
 
 df_players = load_data_1()
@@ -71,7 +64,7 @@ if page == "⚽ Top Scorers":
     )
 
     # Number of seasons (cumulative)
-    max_seasons = selected_season - 2020
+    max_seasons = selected_season - min(SEASONS) + 1
     n_seasons = st.sidebar.selectbox(
         "Number of seasons (cumulative)",
         options=range(1, max_seasons + 1),
@@ -152,7 +145,7 @@ elif page == "⏳ Delay Score":
         "Minimum reliability score",
         min_value=0.1,
         max_value=1.0,
-        step=0.1,
+        step=0.01, # REL_THR must be one of the steps, or the slider cannot return to it
         value=REL_THR
     )
 
