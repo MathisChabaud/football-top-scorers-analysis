@@ -14,10 +14,12 @@ from src.scraping.understat import get_team_matches
 logger = get_logger(__name__)
 
 
-def predict_next_match(player_id, model_name):
+def predict_next_match(player_id, model_name, starting):
     """
     Predict whether a player will score in their next match, and log the result.
     Needs the network: the next match is read from Understat. Writes nothing.
+
+    starting: bool, whether the player is in the announced starting lineup of that match.
     """
 
     # Loaded first, to fail before any training or HTTP call if they are missing
@@ -33,7 +35,8 @@ def predict_next_match(player_id, model_name):
     team_metrics = load_dict_json(TEAM_METRICS_JSON)
 
     new_data = load_new_data(
-        player_id, df_matches_goals, df_delay_score, team_mapping, team_metrics, match_provider=get_team_matches
+        player_id, starting, df_matches_goals, df_delay_score, team_mapping, team_metrics,
+        match_provider=get_team_matches,
     )
     new_X = prepare_new_data_for_prediction(new_data)
 

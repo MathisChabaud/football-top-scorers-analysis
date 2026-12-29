@@ -224,6 +224,7 @@ Predict whether a specific player will score in their next match.
 2. Set the following variables:
    - `PLAYER_ID` - Target player's unique identifier
    - `MODEL_NAME` - Model to use (`logistic_regression`, `random_forest`, or `xgboost`)
+   - `STARTING` - `True` if the player is in the announced starting lineup of the next match, `False` for a substitute who comes on. The models never saw a player who stayed on the bench
 
 **Run prediction:**
 
@@ -236,6 +237,11 @@ python3 -m scripts.predict
 - Output includes prediction (1 (will score) or 0 (will not score)) and probability (confidence score between 0 and 1)
 
 ### Betting Strategies
+
+**Assumption: the bet is placed after the lineups are announced**, about one hour before
+kick-off. Every strategy bets on starting players only, and the models use `starting` as a
+feature: neither is possible earlier. Betting before that would require replacing `starting`
+with an estimated probability of starting.
 
 Simulate and backtest betting strategies using historical data:
 

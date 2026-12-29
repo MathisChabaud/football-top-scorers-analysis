@@ -77,9 +77,9 @@ def known_data(df_matches_goals, df_delay_score, team_mapping, team_metrics):
 
 
 def test_new_data_describes_the_next_match(known_data):
-    new_data = load_new_data(1, **known_data, match_provider=fake_team_matches)
+    new_data = load_new_data(1, starting=True, **known_data, match_provider=fake_team_matches)
 
-    # The row starts as a copy of match 103, then every field is overwritten. Except for the four
+    # The row starts as a copy of match 103, then every field is overwritten. Except for the three
     # marked "copied", each value below differs from the one of match 103, so a forgotten field is
     # seen. A new raw feature in create_features_dataset also fails here, until it is handled.
     assert len(new_data) == 1
@@ -87,7 +87,7 @@ def test_new_data_describes_the_next_match(known_data):
         "match_id": "104",
         "date": "2024-08-31 16:00:00",
         "player_id": 1,  # copied
-        "position": "FW",  # copied
+        "position": "Starter",
         "league": "EPL",  # copied
         "h_a": "a",
         "minutes_since_last_goal_before_match": 20,
@@ -111,8 +111,21 @@ def test_new_data_describes_the_next_match(known_data):
     }
 
 
+@pytest.mark.parametrize("last_position", ["FW", "Sub"])
+@pytest.mark.parametrize("starting", [True, False])
+def test_starting_comes_from_the_lineup_not_from_the_last_match(known_data, last_position, starting):
+    df_matches_goals = known_data["df_matches_goals"].copy()
+    is_last_match = (df_matches_goals["player_id"] == 1) & (df_matches_goals["match_id"] == 103)
+    df_matches_goals.loc[is_last_match, "position"] = last_position
+    known_data = {**known_data, "df_matches_goals": df_matches_goals}
+
+    new_data = load_new_data(1, starting=starting, **known_data, match_provider=fake_team_matches)
+
+    assert prepare_new_data_for_prediction(new_data)["starting"].tolist() == [int(starting)]
+
+
 def test_prepared_row_has_the_training_columns(known_data):
-    new_data = load_new_data(1, **known_data, match_provider=fake_team_matches)
+    new_data = load_new_data(1, starting=True, **known_data, match_provider=fake_team_matches)
 
     training = prepare_data_for_ml(create_features_dataset(**known_data)).drop(columns="scored")
 
@@ -125,4 +138,6 @@ def test_prepared_row_has_the_training_columns(known_data):
 ])
 def test_no_upcoming_match_raises(known_data, matches):
     with pytest.raises(ValueError, match="No upcoming match found for Reds"):
-        load_new_data(1, **known_data, match_provider=lambda team_name, season: pd.DataFrame(matches))
+        load_new_data(
+            1, starting=True, **known_data, match_provider=lambda team_name, season: pd.DataFrame(matches)
+        )

@@ -2,11 +2,13 @@ from src.processing.features import create_features_dataset, prepare_data_for_ml
 from src.core.config import LAST_3_SEASONS
 
 
-def load_new_data(player_id, df_matches_goals, df_delay_score, team_mapping, team_metrics, match_provider):
+def load_new_data(player_id, starting, df_matches_goals, df_delay_score, team_mapping, team_metrics, match_provider):
     """
     Prepare the features for the next match of a given player, as a single row.
     Raise a ValueError if the player's team has no upcoming match.
 
+    starting: bool, read from the announced lineup. False means a substitute who comes on: the
+    training data has no row for a player who stays on the bench.
     team_mapping, team_metrics: the same dicts as in create_features_dataset.
     match_provider: function (team name, season) -> DataFrame, one row per match of the team.
     The real one is get_team_matches, in src/scraping/understat.py; the tests give a fake one.
@@ -78,6 +80,8 @@ def load_new_data(player_id, df_matches_goals, df_delay_score, team_mapping, tea
     new_data["match_id"] = next_match["id"]
     new_data["date"] = next_match["datetime"]
     new_data["h_a"] = next_match["side"]
+    # prepare_data_for_ml only looks for "Sub": any other position is a starter
+    new_data["position"] = "Starter" if starting else "Sub"
     new_data["minutes_since_last_goal_before_match"] = player_matches["minutes_since_last_goal"].iloc[-1]
     new_data["delay_score"] = df_delay_score.loc[df_delay_score["player_id"] == player_id, "delay_score"].iloc[0]
     new_data["time_last_3_matches"] = float(last_3["time"].sum())
