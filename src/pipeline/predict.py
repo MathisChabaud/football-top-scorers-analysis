@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.core.config import PROCESSED_DATA_DIR
+from src.core.config import PROCESSED_DATA_DIR, CLEAN_FEATURES_FILE
 from src.core.io import load_best_params
 from src.core.logger import logger
 from src.ml.evaluation import filter_players_by_reliability
@@ -17,7 +17,7 @@ def predict_next_match(player_id, model_name):
     # Loaded first, to fail before any training or HTTP call if they are missing
     params = load_best_params([model_name])[model_name]
 
-    df_features = pd.read_csv(f"{PROCESSED_DATA_DIR}/clean_features_dataset.csv")
+    df_features = pd.read_csv(f"{PROCESSED_DATA_DIR}/{CLEAN_FEATURES_FILE}")
     df_train = filter_players_by_reliability(df_features)
     X_train, y_train = df_train.drop(columns=["scored"]), df_train["scored"]
     new_X = load_and_prepare_new_data(player_id=player_id)

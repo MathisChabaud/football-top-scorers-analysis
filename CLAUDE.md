@@ -23,7 +23,7 @@ Inside WSL: `source .venv/bin/activate`, then `pip install -r requirements-lock.
 
 ## Commands
 
-Run everything **from the repo root**: `src/core/config.py` holds data paths as relative strings, and `src/dashboard/app.py` reads `data/processed/...` relatively too.
+Commands run from any folder: `src/core/config.py` builds absolute paths from `PROJECT_ROOT`. Two exceptions: run the dashboard **from the repo root** (`src/dashboard/app.py` still reads `data/processed/...` relatively, until chantier A10), and a relative `--out-dir` follows the current folder.
 
 ```bash
 python -m scripts.rebuild_processed    # offline rebuild of data/processed/ (--dry-run lists targets, --out-dir writes elsewhere)
@@ -73,9 +73,9 @@ Two concepts carry the whole project:
 ## Conventions and known rough edges
 
 - **Never open the project's CSVs directly.** To inspect one, write a short pandas script printing `df.shape`, `df.dtypes` and `df.head(5)`, and read its output. The files are 1-6 MB.
-- **Config-first**: tunable constants (`YEAR`, `SEASONS`, `LEAGUES`, `BETA`, `REL_THR`, `ODDS`, `STAKE`, data dirs) live in `src/core/config.py`. Do not hardcode them elsewhere. Logging goes through `src/core/logger.py`.
+- **Config-first**: tunable constants (`YEAR`, `SEASONS`, `LEAGUES`, `BETA`, `REL_THR`, `RANDOM_STATE`, `MIN_PER_GOAL_FALLBACK`, `ODDS`, `STAKE`, data dirs, file names) live in `src/core/config.py`. Do not hardcode them elsewhere. Logging goes through `src/core/logger.py`.
 - `YEAR` is **one ahead** of the running season (2027 during 2026-27); season filters read `season >= YEAR - nb_seasons`.
-- Names lie about season counts: `LAST_3_SEASONS` holds **four** seasons, `update_raw_data` passes `nb_seasons=4`, and filenames still say `last3seasons`. Filenames are string literals in several modules, so renaming means touching every reader.
+- Names lie about season counts: `LAST_3_SEASONS` holds **four** seasons, `update_raw_data` passes `nb_seasons=4`, and filenames still say `last3seasons`. Filenames are constants in `config.py` (the dashboard keeps two literals until A10); those of `data/raw/` cannot change, since the files cannot be scraped again.
 - **Feature engineering is duplicated** between `prepare_data_for_ml` (training, `features.py`) and `prepare_new_data_for_prediction` (inference, `inference.py`): the same eight ratios computed twice, and inference hardcodes the one-hot league columns that training derives from `OneHotEncoder`. Any new feature must go in both, or inference misaligns silently.
 - Scraping is the fragile part. `create_matches_info_dataset_with_retries` absorbs Understat's spurious `InvalidMatch` rate-limit (3 attempts, 2-5 s sleep), returns `None` on other exceptions and raises `RuntimeError` when exhausted. In `create_team_metrics_dataset` that `RuntimeError` is only logged, so `df` keeps the *previous* league/season frame and gets processed twice. Fix the loop rather than working around it. (Diagnosed 2026-11-24: this path has never fired on the committed data, but the code is still wrong.)
 - `notebooks/` is exploratory only; nothing in the pipeline imports from it.
@@ -84,7 +84,7 @@ Two concepts carry the whole project:
 
 - `scripts.evaluate_models` uses the random stratified split, not `train_test_split_by_date`.
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
-- Random seeds are **not** centralised: the literal `random_state=42` sits in `models.py:20`, `models.py:23`, `split.py:4` (signature default) and `tuning.py:16`. `LogisticRegression` gets none — harmless, `lbfgs` is deterministic. Nothing in `config.py`.
+- Random seeds are centralised since A5: `config.RANDOM_STATE` (42) is used by `models.py`, `tuning.py` and `split.py` (signature default). `LogisticRegression` gets none — harmless, `lbfgs` is deterministic.
 - **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee, and nothing in the repo tests it yet.
 - `clean_features_dataset` has two producers — the CSV read by `evaluate_models`, and the same computation redone in memory, ids kept, by `src/pipeline/evaluate_strategies.py`. **They have not diverged**: measured 2026-11-24 and 2026-12-29, both 4822 × 31, max absolute difference 1.8e-12. Latent risk, not a current bug — re-check after touching `create_features_dataset` or `prepare_data_for_ml`.
 

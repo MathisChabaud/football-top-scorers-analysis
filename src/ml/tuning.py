@@ -4,7 +4,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import fbeta_score, make_scorer
 from src.ml.models import get_model
-from src.core.config import BETA
+from src.core.config import BETA, RANDOM_STATE
 
 
 def run_search(pipeline, params, X, y):
@@ -12,7 +12,7 @@ def run_search(pipeline, params, X, y):
     Run GridSearchCV for a given pipeline and parameter grid.
     """
     
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     scoring = {
         'accuracy': 'accuracy',
         'precision': 'precision',

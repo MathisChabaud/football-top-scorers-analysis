@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import OneHotEncoder
+from src.core.config import MIN_PER_GOAL_FALLBACK
 
 
 def map_player_team_id(df_matches_goals, team_mapping):
@@ -131,13 +132,13 @@ def prepare_data_for_ml(features_data, skip_ids=True):
     df['ratio_min_goals_last_3_matches'] = np.where(
         df['goals_last_3_matches'] > 0,
         df['time_last_3_matches'] / df['goals_last_3_matches'],
-        300
+        MIN_PER_GOAL_FALLBACK
     )
 
     df['ratio_min_xg_last_3_matches'] = np.where(
         df['xG_last_3_matches'] > 0,
         df['time_last_3_matches'] / df['xG_last_3_matches'],
-        300
+        MIN_PER_GOAL_FALLBACK
     )
 
     df['ratio_pts_match'] = np.where(

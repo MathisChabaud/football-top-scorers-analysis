@@ -96,8 +96,8 @@ python3 -m scripts.rebuild_processed
 Takes a few seconds. After this, the dashboard, the model evaluation and the
 strategy backtests all run.
 
-> All commands in this README must be run from the repository root: data paths in
-> `src/core/config.py` are relative.
+> Once the project is installed (step 3), the `python3 -m scripts.*` commands run from
+> any folder. The dashboard must be started from the repository root.
 
 ## Configuration
 

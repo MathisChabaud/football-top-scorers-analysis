@@ -1,7 +1,7 @@
 import json
 import os
 
-from src.core.config import DICTS_DIR, RESULTS_DIR
+from src.core.config import BEST_PARAMS_JSON, DICTS_DIR, RESULTS_DIR
 from src.core.logger import logger
 
 
@@ -37,13 +37,13 @@ def load_best_params(model_names):
     Fail with an explicit message if the file, or one of model_names, is missing.
     """
 
-    filepath = f"{RESULTS_DIR}/best_ml_params.json"
+    filepath = f"{RESULTS_DIR}/{BEST_PARAMS_JSON}.json"
     hint = "Run `python -m scripts.evaluate_models` first."
 
     if not os.path.isfile(filepath):
         raise FileNotFoundError(f"{filepath} not found. {hint}")
 
-    best_params = load_dict_json("best_ml_params", directory=RESULTS_DIR)
+    best_params = load_dict_json(BEST_PARAMS_JSON, directory=RESULTS_DIR)
 
     missing = [name for name in model_names if name not in best_params]
     if missing:

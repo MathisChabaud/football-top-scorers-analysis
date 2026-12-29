@@ -2,7 +2,10 @@ import pandas as pd
 import numpy as np
 from src.scraping.understat import get_team_matches
 from src.processing.features import create_features_dataset
-from src.core.config import PROCESSED_DATA_DIR, LAST_3_SEASONS
+from src.core.config import (
+    PROCESSED_DATA_DIR, LAST_3_SEASONS, MIN_PER_GOAL_FALLBACK,
+    MATCHES_GOALS_FILE, DELAY_SCORE_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
+)
 from src.core.io import load_dict_json
 from src.core.logger import logger
 
@@ -13,10 +16,10 @@ def load_new_data(player_id):
     """
 
     # load all necessary data
-    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/matches_goals_top50_last3seasons.csv")
-    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/top50_players_delay_score.csv")
-    team_mapping = load_dict_json("team_id_mapping")
-    team_metrics = load_dict_json("all_team_metrics_before_match")
+    df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/{MATCHES_GOALS_FILE}")
+    df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/{DELAY_SCORE_FILE}")
+    team_mapping = load_dict_json(TEAM_ID_MAPPING_JSON)
+    team_metrics = load_dict_json(TEAM_METRICS_JSON)
     df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
 
     # Player data
@@ -127,13 +130,13 @@ def prepare_new_data_for_prediction(new_data, skip_ids=True, save_features=False
     new_data['ratio_min_goals_last_3_matches'] = np.where(
         new_data['goals_last_3_matches'] > 0,
         new_data['time_last_3_matches'] / new_data['goals_last_3_matches'],
-        300
+        MIN_PER_GOAL_FALLBACK
     )
 
     new_data['ratio_min_xg_last_3_matches'] = np.where(
         new_data['xG_last_3_matches'] > 0,
         new_data['time_last_3_matches'] / new_data['xG_last_3_matches'],
-        300
+        MIN_PER_GOAL_FALLBACK
     )
 
     new_data['ratio_pts_match'] = np.where(

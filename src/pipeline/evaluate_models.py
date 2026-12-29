@@ -1,6 +1,6 @@
 import pandas as pd
 
-from src.core.config import PROCESSED_DATA_DIR, RESULTS_DIR
+from src.core.config import PROCESSED_DATA_DIR, RESULTS_DIR, CLEAN_FEATURES_FILE, BEST_PARAMS_JSON, MODEL_RESULTS_JSON
 from src.core.io import save_dict_json
 from src.ml.evaluation import models_evaluation
 
@@ -11,9 +11,9 @@ def evaluate_models():
     Writes best_ml_params.json and model_evaluation_results.json to RESULTS_DIR.
     """
 
-    df_features = pd.read_csv(f"{PROCESSED_DATA_DIR}/clean_features_dataset.csv")
+    df_features = pd.read_csv(f"{PROCESSED_DATA_DIR}/{CLEAN_FEATURES_FILE}")
 
     results, best_params = models_evaluation(df_features)
 
-    save_dict_json(best_params, "best_ml_params", directory=RESULTS_DIR)
-    save_dict_json(results, "model_evaluation_results", directory=RESULTS_DIR)
+    save_dict_json(best_params, BEST_PARAMS_JSON, directory=RESULTS_DIR)
+    save_dict_json(results, MODEL_RESULTS_JSON, directory=RESULTS_DIR)

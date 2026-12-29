@@ -2,6 +2,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
+from src.core.config import RANDOM_STATE
 
 
 def get_model(model_name, params):
@@ -16,10 +17,10 @@ def get_model(model_name, params):
         model = LogisticRegression(**params, max_iter=1000)
     
     elif model_name == "random_forest":
-        model = RandomForestClassifier(**params, random_state=42)
+        model = RandomForestClassifier(**params, random_state=RANDOM_STATE)
 
     elif model_name == "xgboost":
-        model = XGBClassifier(**params, random_state=42, n_jobs=-1)
+        model = XGBClassifier(**params, random_state=RANDOM_STATE, n_jobs=-1)
 
     else:
         raise ValueError(f"Model name {model_name} not recognized. Choose from 'logistic_regression', 'random_forest', 'xgboost'.")

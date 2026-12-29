@@ -9,7 +9,12 @@ from src.processing.matches_goals import create_matches_goals_dataset
 from src.processing.delay import create_delay_score_dataset
 from src.processing.team_metrics import create_dict_matchid_teamid_metrics, create_dict_team_id_name, create_team_features_before_match
 from src.processing.features import create_features_dataset, prepare_data_for_ml
-from src.core.config import RAW_DATA_DIR, PROCESSED_DATA_DIR, DICTS_DIR
+from src.core.config import (
+    RAW_DATA_DIR, PROCESSED_DATA_DIR, DICTS_DIR,
+    ALL_PLAYERS_FILE, GOALS_FILE, MATCHES_FILE,
+    CLEAN_PLAYERS_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, CLEAN_FEATURES_FILE,
+    MATCH_LEAGUE_MAP_JSON, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
+)
 from src.core.io import load_dict_json, save_dict_json
 from src.core.logger import logger
 
@@ -22,7 +27,7 @@ def refresh_match_league_mapping():
     the matches DataFrame, not a path.
     """
 
-    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv")
+    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/{MATCHES_FILE}")
     update_match_league_mapping(df_matches)
 
 
@@ -32,10 +37,10 @@ def create_team_mappings():
     """
 
     df_team_metrics = create_team_metrics_dataset()
-    save_dict_json(create_dict_team_id_name(df_team_metrics), "team_id_mapping")
+    save_dict_json(create_dict_team_id_name(df_team_metrics), TEAM_ID_MAPPING_JSON)
 
     df_team_metrics_before_match = create_team_features_before_match(df_team_metrics)
-    save_dict_json(create_dict_matchid_teamid_metrics(df_team_metrics_before_match), "all_team_metrics_before_match")
+    save_dict_json(create_dict_matchid_teamid_metrics(df_team_metrics_before_match), TEAM_METRICS_JSON)
 
 
 def rebuild_clean_players(out_dir):
@@ -43,10 +48,10 @@ def rebuild_clean_players(out_dir):
     Build all_players_data_clean.csv, read by the dashboard only.
     """
 
-    df_players = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
+    df_players = pd.read_csv(f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}")
 
     df_clean = build_clean_players_dataset(df_players)
-    df_clean.to_csv(f"{out_dir}/all_players_data_clean.csv", index=False)
+    df_clean.to_csv(f"{out_dir}/{CLEAN_PLAYERS_FILE}", index=False)
 
 
 def rebuild_matches_goals(out_dir):
@@ -54,13 +59,13 @@ def rebuild_matches_goals(out_dir):
     Build matches_goals_top50_last3seasons.csv, one row per match, or per goal scored.
     """
 
-    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv")
-    df_goals = pd.read_csv(f"{RAW_DATA_DIR}/goals_top50_last3seasons.csv")
-    df_players = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
-    match_league_map = load_dict_json("match_league_map")
+    df_matches = pd.read_csv(f"{RAW_DATA_DIR}/{MATCHES_FILE}")
+    df_goals = pd.read_csv(f"{RAW_DATA_DIR}/{GOALS_FILE}")
+    df_players = pd.read_csv(f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}")
+    match_league_map = load_dict_json(MATCH_LEAGUE_MAP_JSON)
 
     df_matches_goals = create_matches_goals_dataset(df_matches, df_goals, df_players, match_league_map)
-    df_matches_goals.to_csv(f"{out_dir}/matches_goals_top50_last3seasons.csv", index=False)
+    df_matches_goals.to_csv(f"{out_dir}/{MATCHES_GOALS_FILE}", index=False)
 
 
 def rebuild_delay_score(out_dir):
@@ -68,10 +73,10 @@ def rebuild_delay_score(out_dir):
     Build top50_players_delay_score.csv, one row per player.
     """
 
-    df_matches_goals = pd.read_csv(f"{out_dir}/matches_goals_top50_last3seasons.csv")
+    df_matches_goals = pd.read_csv(f"{out_dir}/{MATCHES_GOALS_FILE}")
 
     df_delay_score = create_delay_score_dataset(df_matches_goals)
-    df_delay_score.to_csv(f"{out_dir}/top50_players_delay_score.csv", index=False)
+    df_delay_score.to_csv(f"{out_dir}/{DELAY_SCORE_FILE}", index=False)
 
 
 def rebuild_clean_features(out_dir):
@@ -79,14 +84,14 @@ def rebuild_clean_features(out_dir):
     Build clean_features_dataset.csv, the ML-ready dataset.
     """
 
-    df_matches_goals = pd.read_csv(f"{out_dir}/matches_goals_top50_last3seasons.csv")
-    df_delay_score = pd.read_csv(f"{out_dir}/top50_players_delay_score.csv")
-    team_mapping = load_dict_json("team_id_mapping")
-    team_metrics = load_dict_json("all_team_metrics_before_match")
+    df_matches_goals = pd.read_csv(f"{out_dir}/{MATCHES_GOALS_FILE}")
+    df_delay_score = pd.read_csv(f"{out_dir}/{DELAY_SCORE_FILE}")
+    team_mapping = load_dict_json(TEAM_ID_MAPPING_JSON)
+    team_metrics = load_dict_json(TEAM_METRICS_JSON)
 
     df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
     df_clean_features = prepare_data_for_ml(df_features, skip_ids=True)
-    df_clean_features.to_csv(f"{out_dir}/clean_features_dataset.csv", index=False)
+    df_clean_features.to_csv(f"{out_dir}/{CLEAN_FEATURES_FILE}", index=False)
 
 
 # Network half. Each entry is (label, callable, [files written]).
@@ -95,22 +100,22 @@ SCRAPE_STEPS = [
         "Updating raw data",
         update_raw_data,
         [
-            f"{RAW_DATA_DIR}/all_players_data.csv",
-            f"{RAW_DATA_DIR}/goals_top50_last3seasons.csv",
-            f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv",
+            f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}",
+            f"{RAW_DATA_DIR}/{GOALS_FILE}",
+            f"{RAW_DATA_DIR}/{MATCHES_FILE}",
         ],
     ),
     (
         "Updating match-league mapping",
         refresh_match_league_mapping,
-        [f"{DICTS_DIR}/match_league_map.json"],
+        [f"{DICTS_DIR}/{MATCH_LEAGUE_MAP_JSON}.json"],
     ),
     (
         "Creating team mappings",
         create_team_mappings,
         [
-            f"{DICTS_DIR}/team_id_mapping.json",
-            f"{DICTS_DIR}/all_team_metrics_before_match.json",
+            f"{DICTS_DIR}/{TEAM_ID_MAPPING_JSON}.json",
+            f"{DICTS_DIR}/{TEAM_METRICS_JSON}.json",
         ],
     ),
 ]
@@ -120,20 +125,20 @@ SCRAPE_STEPS = [
 # and the files written are named relative to it. Each step reads what the previous
 # one wrote, so this list is the sequencing contract: do not reorder it.
 REBUILD_STEPS = [
-    ("Building clean players dataset", rebuild_clean_players, ["all_players_data_clean.csv"]),
-    ("Creating matches-goals dataset", rebuild_matches_goals, ["matches_goals_top50_last3seasons.csv"]),
-    ("Creating delay score dataset", rebuild_delay_score, ["top50_players_delay_score.csv"]),
-    ("Creating clean features dataset", rebuild_clean_features, ["clean_features_dataset.csv"]),
+    ("Building clean players dataset", rebuild_clean_players, [CLEAN_PLAYERS_FILE]),
+    ("Creating matches-goals dataset", rebuild_matches_goals, [MATCHES_GOALS_FILE]),
+    ("Creating delay score dataset", rebuild_delay_score, [DELAY_SCORE_FILE]),
+    ("Creating clean features dataset", rebuild_clean_features, [CLEAN_FEATURES_FILE]),
 ]
 
 # Files the offline half reads. All of them are committed to git.
 REBUILD_INPUTS = [
-    f"{RAW_DATA_DIR}/all_players_data.csv",
-    f"{RAW_DATA_DIR}/goals_top50_last3seasons.csv",
-    f"{RAW_DATA_DIR}/matches_top50_last3seasons.csv",
-    f"{DICTS_DIR}/match_league_map.json",
-    f"{DICTS_DIR}/team_id_mapping.json",
-    f"{DICTS_DIR}/all_team_metrics_before_match.json",
+    f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}",
+    f"{RAW_DATA_DIR}/{GOALS_FILE}",
+    f"{RAW_DATA_DIR}/{MATCHES_FILE}",
+    f"{DICTS_DIR}/{MATCH_LEAGUE_MAP_JSON}.json",
+    f"{DICTS_DIR}/{TEAM_ID_MAPPING_JSON}.json",
+    f"{DICTS_DIR}/{TEAM_METRICS_JSON}.json",
 ]
 
 
@@ -190,10 +195,8 @@ def check_rebuild_inputs():
         raise FileNotFoundError(
             "Missing input file(s):\n  "
             + "\n  ".join(missing)
-            + "\n\nThese paths are relative, so this must be run from the "
-            "repository root:\n    python -m scripts.rebuild_processed\n"
-            "If the files are genuinely absent, they are tracked by git: check "
-            "`git status` and `git checkout -- data/`."
+            + "\n\nThey are tracked by git: check `git status` and "
+            "`git checkout -- data/`."
         )
 
 

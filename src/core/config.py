@@ -1,11 +1,16 @@
+from pathlib import Path
+
 # =========================
 # YEARS
 # =========================
 
+# One ahead of the running season (2027 during 2026-27): filters read season >= YEAR - nb_seasons
 YEAR = 2027
 
 SEASONS = [2026, 2025, 2024, 2023, 2022, 2021]
 
+# Four seasons, not three. The name is kept because the files of data/raw/, which cannot be
+# scraped again, carry the same mistake ("last3seasons")
 LAST_3_SEASONS = ["2026", "2025", "2024", "2023"]
 
 # =========================
@@ -14,6 +19,7 @@ LAST_3_SEASONS = ["2026", "2025", "2024", "2023"]
 
 LEAGUES = ["Bundesliga", "EPL", "La_Liga", "Ligue_1", "Serie_A"]
 
+# League code -> name shown in the dashboard
 LEAGUE_MAPPING = {
         "EPL": "Premier League",
         "La_Liga": "La Liga",
@@ -22,25 +28,69 @@ LEAGUE_MAPPING = {
         "Ligue_1": "Ligue 1"
     }
 
+# League name in Understat's match data -> league code
+UNDERSTAT_LEAGUE_TO_CODE = {
+        "EPL": "EPL",
+        "La liga": "La_Liga",
+        "Bundesliga": "Bundesliga",
+        "Serie A": "Serie_A",
+        "Ligue 1": "Ligue_1"
+    }
+
 # =========================
 # PATHS
 # =========================
 
-RAW_DATA_DIR = "data/raw"
+# Absolute paths: the folder a command is run from does not matter. They are deduced from the
+# location of this file, so the project must be installed in editable mode (pip install -e .)
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-PROCESSED_DATA_DIR = "data/processed"
+RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
 
-DICTS_DIR = "data/dictionaries"
+PROCESSED_DATA_DIR = PROJECT_ROOT / "data" / "processed"
 
-RESULTS_DIR = "results" # tuned hyperparameters, model evaluation metrics and strategy backtest results
+DICTS_DIR = PROJECT_ROOT / "data" / "dictionaries"
+
+RESULTS_DIR = PROJECT_ROOT / "results" # tuned hyperparameters, model evaluation metrics and strategy backtest results
+
+# =========================
+# FILE NAMES
+# =========================
+
+# data/raw/
+ALL_PLAYERS_FILE = "all_players_data.csv"
+GOALS_FILE = "goals_top50_last3seasons.csv"
+MATCHES_FILE = "matches_top50_last3seasons.csv"
+
+# data/processed/, or the --out-dir of rebuild_processed
+CLEAN_PLAYERS_FILE = "all_players_data_clean.csv"
+MATCHES_GOALS_FILE = "matches_goals_top50_last3seasons.csv"
+DELAY_SCORE_FILE = "top50_players_delay_score.csv"
+CLEAN_FEATURES_FILE = "clean_features_dataset.csv"
+
+# results/
+STRATEGY_1_5_FILE = "strategy_1_5_results.csv"
+STRATEGY_6_FILE = "strategy_6_results.csv"
+
+# JSON files, without extension: save_dict_json and load_dict_json add it.
+# The first three are in data/dictionaries/, the last two in results/
+MATCH_LEAGUE_MAP_JSON = "match_league_map"
+TEAM_ID_MAPPING_JSON = "team_id_mapping"
+TEAM_METRICS_JSON = "all_team_metrics_before_match"
+BEST_PARAMS_JSON = "best_ml_params"
+MODEL_RESULTS_JSON = "model_evaluation_results"
 
 # =========================
 # ML
 # =========================
 
+RANDOM_STATE = 42 # seed of the train/test split, the cross-validation folds and the tree models
+
 BETA = 0.4 # weight for the F-beta score
 
 REL_THR = 0.73 # reliability score threshold (selecting only the most reliable players)
+
+MIN_PER_GOAL_FALLBACK = 300 # minutes per goal (or per xG) of a player with none in the last 3 matches
 
 # =========================
 # BETTING

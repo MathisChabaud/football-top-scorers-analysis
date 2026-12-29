@@ -5,7 +5,10 @@ import pandas as pd
 from understatapi import UnderstatClient
 from understatapi.exceptions import InvalidMatch
 from src.processing.team_metrics import calculate_team_metrics_global
-from src.core.config import SEASONS, LAST_3_SEASONS, LEAGUES, YEAR, RAW_DATA_DIR, DICTS_DIR
+from src.core.config import (
+    SEASONS, LAST_3_SEASONS, LEAGUES, YEAR, UNDERSTAT_LEAGUE_TO_CODE,
+    RAW_DATA_DIR, DICTS_DIR, ALL_PLAYERS_FILE, GOALS_FILE, MATCHES_FILE, MATCH_LEAGUE_MAP_JSON,
+)
 from src.core.io import load_dict_json, save_dict_json
 from src.core.logger import logger
 
@@ -122,7 +125,7 @@ def create_all_players_dataset():
             all_data.append(df)
         
     final_df = pd.concat(all_data)
-    final_df.to_csv(f"{RAW_DATA_DIR}/all_players_data.csv", index=False)
+    final_df.to_csv(f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}", index=False)
 
 
 def create_top_n_european_scorers_dataset(top_n=50, nb_seasons=3):
@@ -130,7 +133,7 @@ def create_top_n_european_scorers_dataset(top_n=50, nb_seasons=3):
     Create a dataset of the top N European scorers over the last M seasons.
     """
 
-    df = pd.read_csv(f"{RAW_DATA_DIR}/all_players_data.csv")
+    df = pd.read_csv(f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}")
     df_last_seasons = df[df["season"] >= (YEAR - nb_seasons)]
     df_last_seasons = df_last_seasons.sort_values("season")
 
@@ -170,7 +173,7 @@ def create_players_goals_dataset(df_players, nb_seasons):
     
     final_df = pd.concat(goals_data)
 
-    final_df.to_csv(f"{RAW_DATA_DIR}/goals_top{len(df_players)}_last3seasons.csv", index=False)
+    final_df.to_csv(f"{RAW_DATA_DIR}/{GOALS_FILE}", index=False)
     
     return final_df
 
@@ -192,7 +195,7 @@ def create_players_matches_dataset(df_players, nb_seasons):
     
     final_df = pd.concat(matches_data)
 
-    final_df.to_csv(f"{RAW_DATA_DIR}/matches_top{len(df_players)}_last3seasons.csv", index=False)
+    final_df.to_csv(f"{RAW_DATA_DIR}/{MATCHES_FILE}", index=False)
 
     return final_df
 
@@ -261,14 +264,14 @@ def create_matches_info_dataset_with_retries(league, season, retries=3):
     )
 
 
-def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/match_league_map.json"):
+def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/{MATCH_LEAGUE_MAP_JSON}.json"):
     """
     Update the match_league_map dictionary based on the current matches data.
     """
 
     # Load existing dictionary or create a new one if it doesn't exist
     if os.path.exists(path):
-        match_league_map = load_dict_json("match_league_map")
+        match_league_map = load_dict_json(MATCH_LEAGUE_MAP_JSON)
     else:
         match_league_map = {}
 
@@ -278,21 +281,13 @@ def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/match_league_map.
     # Add missing keys
     missing_ids = current_match_ids - existing_match_ids
 
-    dict_league = {
-        "EPL": "EPL",
-        "La liga": "La_Liga",
-        "Bundesliga": "Bundesliga",
-        "Serie A": "Serie_A",
-        "Ligue 1": "Ligue_1"
-    }
-
     for match_id in missing_ids:
 
         match_data = get_match_data(match_id)
 
         if len(match_data) > 0 and "league" in match_data.columns:
             league = match_data["league"].iloc[0]
-            match_league_map[match_id] = dict_league.get(league, league)
+            match_league_map[match_id] = UNDERSTAT_LEAGUE_TO_CODE.get(league, league)
 
         else:
             match_league_map[match_id] = None
@@ -305,7 +300,7 @@ def update_match_league_mapping(df_matches, path=f"{DICTS_DIR}/match_league_map.
         del match_league_map[match_id]
 
     # Save updated dictionary
-    save_dict_json(match_league_map, "match_league_map")
+    save_dict_json(match_league_map, MATCH_LEAGUE_MAP_JSON)
 
     return match_league_map
 

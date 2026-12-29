@@ -1,7 +1,8 @@
 from sklearn.model_selection import train_test_split
+from src.core.config import RANDOM_STATE
 
 
-def classic_train_test_split(df, test_size=0.2, random_state=42):
+def classic_train_test_split(df, test_size=0.2, random_state=RANDOM_STATE):
     """
     Splits the DataFrame into training and testing sets using a random split with stratification.
     """
