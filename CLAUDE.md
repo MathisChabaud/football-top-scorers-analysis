@@ -73,7 +73,7 @@ Two concepts carry the whole project:
 ## Conventions and known rough edges
 
 - **Never open the project's CSVs directly.** To inspect one, write a short pandas script printing `df.shape`, `df.dtypes` and `df.head(5)`, and read its output. The files are 1-6 MB.
-- **Config-first**: tunable constants (`YEAR`, `SEASONS`, `LEAGUES`, `BETA`, `REL_THR`, `RANDOM_STATE`, `MIN_PER_GOAL_FALLBACK`, `ODDS`, `STAKE`, data dirs, file names) live in `src/core/config.py`. Do not hardcode them elsewhere. Logging goes through `src/core/logger.py`.
+- **Config-first**: tunable constants (`YEAR`, `SEASONS`, `LEAGUES`, `BETA`, `REL_THR`, `RANDOM_STATE`, `MIN_PER_GOAL_FALLBACK`, `ODDS`, `STAKE`, data dirs, file names) live in `src/core/config.py`. Do not hardcode them elsewhere. A module that logs declares `logger = get_logger(__name__)` (`src/core/logger.py`), so each line names its origin.
 - `YEAR` is **one ahead** of the running season (2027 during 2026-27); season filters read `season >= YEAR - nb_seasons`.
 - Names lie about season counts: `LAST_3_SEASONS` holds **four** seasons, `update_raw_data` passes `nb_seasons=4`, and filenames still say `last3seasons`. Filenames are constants in `config.py` (the dashboard keeps two literals until A10); those of `data/raw/` cannot change, since the files cannot be scraped again.
 - **Feature engineering is duplicated** between `prepare_data_for_ml` (training, `features.py`) and `prepare_new_data_for_prediction` (inference, `inference.py`): the same eight ratios computed twice, and inference hardcodes the one-hot league columns that training derives from `OneHotEncoder`. Any new feature must go in both, or inference misaligns silently.

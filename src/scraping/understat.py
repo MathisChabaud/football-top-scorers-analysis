@@ -10,7 +10,9 @@ from src.core.config import (
     RAW_DATA_DIR, DICTS_DIR, ALL_PLAYERS_FILE, GOALS_FILE, MATCHES_FILE, MATCH_LEAGUE_MAP_JSON,
 )
 from src.core.io import load_dict_json, save_dict_json
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def get_league_players(league, season):

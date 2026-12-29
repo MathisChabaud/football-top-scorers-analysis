@@ -4,7 +4,9 @@ from src.ml.split import classic_train_test_split
 from src.ml.tuning import find_best_parameters
 from src.ml.models import train_and_predict
 from src.core.config import BETA, REL_THR
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def evaluate_predictions(y_test, y_pred):

@@ -2,7 +2,9 @@ import argparse
 
 from src.pipeline.data import check_rebuild_inputs, planned_rebuild_writes, rebuild
 from src.core.config import PROCESSED_DATA_DIR
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def main():

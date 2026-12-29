@@ -7,7 +7,9 @@ from src.core.config import (
     MATCHES_GOALS_FILE, DELAY_SCORE_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
 )
 from src.core.io import load_dict_json
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def load_new_data(player_id):

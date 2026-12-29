@@ -1,5 +1,7 @@
 from src.pipeline.evaluate_strategies import evaluate_strategies
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def main():

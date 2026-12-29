@@ -16,7 +16,9 @@ from src.core.config import (
     MATCH_LEAGUE_MAP_JSON, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
 )
 from src.core.io import load_dict_json, save_dict_json
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def refresh_match_league_mapping():

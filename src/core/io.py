@@ -2,7 +2,9 @@ import json
 import os
 
 from src.core.config import BEST_PARAMS_JSON, DICTS_DIR, RESULTS_DIR
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def save_dict_json(dictionary, dict_name, directory=DICTS_DIR):

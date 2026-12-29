@@ -2,10 +2,12 @@ import pandas as pd
 
 from src.core.config import PROCESSED_DATA_DIR, CLEAN_FEATURES_FILE
 from src.core.io import load_best_params
-from src.core.logger import logger
+from src.core.logger import get_logger
 from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
 from src.processing.inference import load_and_prepare_new_data
+
+logger = get_logger(__name__)
 
 
 def predict_next_match(player_id, model_name):

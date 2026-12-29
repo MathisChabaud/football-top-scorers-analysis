@@ -1,5 +1,7 @@
 from src.pipeline.data import SCRAPE_STEPS, REBUILD_STEPS, scrape, rebuild
-from src.core.logger import logger
+from src.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 
 def main():
