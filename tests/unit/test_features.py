@@ -10,7 +10,11 @@ import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 
-from src.processing.features import create_features_dataset, prepare_data_for_ml
+from src.core.config import MIN_PER_GOAL_FALLBACK
+from src.processing.features import (
+    LEAGUE_COLUMNS, add_ratio_features, create_features_dataset, prepare_data_for_ml,
+)
+from src.processing.inference import prepare_new_data_for_prediction
 from src.processing.matches_goals import create_matches_goals_dataset
 
 
@@ -108,3 +112,62 @@ def test_prepare_data_for_ml_leaves_its_input_unchanged(
     prepare_data_for_ml(df_features)
 
     assert_frame_equal(df_features, untouched)
+
+
+def test_inference_row_matches_the_training_row(
+    df_matches_goals, df_delay_score, team_mapping, team_metrics
+):
+    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    training = prepare_data_for_ml(df_features).drop(columns="scored")
+
+    # What load_new_data returns: one row, which kept its index, without the target
+    new_data = df_features.iloc[[-1]].drop(columns="scored")
+    prediction = prepare_new_data_for_prediction(new_data)
+
+    # A missing or moved column makes the models raise, but only during a real prediction.
+    # A column computed in another way would raise nothing: hence the values, not only the names.
+    assert prediction.columns.tolist() == training.columns.tolist()
+    assert_frame_equal(prediction, training.iloc[[-1]])
+
+    # The hand-made data has two leagues, and this row only one: the five columns are there anyway
+    assert prediction[LEAGUE_COLUMNS].iloc[0].to_dict() == {
+        "league_Bundesliga": 0, "league_EPL": 0, "league_La_Liga": 1, "league_Ligue_1": 0, "league_Serie_A": 0,
+    }
+
+
+def test_unknown_league_raises(df_matches_goals, df_delay_score, team_mapping, team_metrics):
+    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    df_features["league"] = "Eredivisie"
+
+    with pytest.raises(ValueError, match="Eredivisie"):
+        prepare_data_for_ml(df_features)
+
+
+def test_ratios_and_their_fallback_values():
+    # Second row: no goal, no xG and no match played yet, so every denominator is 0
+    df = pd.DataFrame({
+        "time_last_3_matches": [270, 90],
+        "goals_last_3_matches": [3, 0],
+        "xG_last_3_matches": [1.5, 0.0],
+        "total_team_matches_before_match": [4, 0],
+        "team_pts_before_match": [10, 0],
+        "total_team_goals_scored_before_match": [7, 0],
+        "total_team_xg_before_match": [5.0, 0.0],
+        "total_opponent_matches_before_match": [5, 0],
+        "opponent_pts_before_match": [5, 0],
+        "total_opponent_goals_conceded_before_match": [10, 0],
+        "total_opponent_xga_before_match": [7.5, 0.0],
+    })
+
+    ratios = add_ratio_features(df).drop(columns=df.columns)
+
+    assert ratios.to_dict("list") == {
+        "ratio_min_goals_last_3_matches": [90, MIN_PER_GOAL_FALLBACK],
+        "ratio_min_xg_last_3_matches": [180, MIN_PER_GOAL_FALLBACK],
+        "ratio_pts_match": [2.5, 0],
+        "ratio_pts_match_opponent": [1, 0],
+        "ratio_goals_scored": [1.75, 0],
+        "ratio_xG": [1.25, 0],
+        "ratio_goals_conceded_opponent": [2, 0],
+        "ratio_xga_opponent": [1.5, 0],
+    }

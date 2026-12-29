@@ -1,7 +1,10 @@
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import OneHotEncoder
-from src.core.config import MIN_PER_GOAL_FALLBACK
+from src.core.config import LEAGUES, MIN_PER_GOAL_FALLBACK
+
+# One-hot columns of the league, in the order of LEAGUES
+LEAGUE_COLUMNS = [f"league_{league}" for league in LEAGUES]
 
 
 def map_player_team_id(df_matches_goals, team_mapping):
@@ -115,25 +118,14 @@ def create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team
     return df_matches_goals    
 
 
-def prepare_data_for_ml(features_data, skip_ids=True):
+def add_ratio_features(df):
     """
-    Prepare the features dataset for machine learning by converting categorical features and creating useful ratios.
+    Add the 8 ratios. When the denominator is 0, a ratio takes a fallback value:
+    MIN_PER_GOAL_FALLBACK for the minutes per goal or per xG, 0 for the averages per match.
     """
 
-    features_data = features_data.copy()
+    df = df.copy()
 
-    # features preparation : convert categorical features
-    features_data['starting'] = np.where(features_data['position'] == 'Sub', 0, 1)
-    features_data['h_a'] = np.where(features_data['h_a']=='h', 1, 0)
-    # encoding of league with one hot encoding : now one column per league
-    enc = OneHotEncoder()
-    league_encoded = enc.fit_transform(features_data[['league']])
-    league_df = pd.DataFrame(league_encoded.toarray(), columns=enc.get_feature_names_out(['league']))
-    df = pd.concat([features_data, league_df], axis=1)
-
-    df = df.drop(columns=['position','league'])
-
-    # useful ratios : 
     df['ratio_min_goals_last_3_matches'] = np.where(
         df['goals_last_3_matches'] > 0,
         df['time_last_3_matches'] / df['goals_last_3_matches'],
@@ -181,6 +173,31 @@ def prepare_data_for_ml(features_data, skip_ids=True):
         df['total_opponent_xga_before_match'] / df['total_opponent_matches_before_match'],
         0
     )
+
+    return df
+
+
+def prepare_data_for_ml(features_data, skip_ids=True):
+    """
+    Prepare the features dataset for machine learning by converting categorical features and creating useful ratios.
+    Used for training and for prediction: a derived feature added here reaches both.
+    """
+
+    features_data = features_data.copy()
+
+    # features preparation : convert categorical features
+    features_data['starting'] = np.where(features_data['position'] == 'Sub', 0, 1)
+    features_data['h_a'] = np.where(features_data['h_a']=='h', 1, 0)
+    # encoding of league with one hot encoding : now one column per league
+    # the leagues are given, not learned from the rows : a single row gets all the columns, an unknown league raises an error
+    enc = OneHotEncoder(categories=[LEAGUES])
+    league_encoded = enc.fit_transform(features_data[['league']])
+    league_df = pd.DataFrame(league_encoded.toarray(), columns=LEAGUE_COLUMNS, index=features_data.index)
+    df = pd.concat([features_data, league_df], axis=1)
+
+    df = df.drop(columns=['position','league'])
+
+    df = add_ratio_features(df)
 
     if skip_ids:
         df = df.drop(columns=['match_id', 'date', 'player_id'])

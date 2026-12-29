@@ -1,9 +1,8 @@
 import pandas as pd
-import numpy as np
 from src.scraping.understat import get_team_matches
-from src.processing.features import create_features_dataset
+from src.processing.features import create_features_dataset, prepare_data_for_ml
 from src.core.config import (
-    PROCESSED_DATA_DIR, LAST_3_SEASONS, MIN_PER_GOAL_FALLBACK,
+    PROCESSED_DATA_DIR, LAST_3_SEASONS,
     MATCHES_GOALS_FILE, DELAY_SCORE_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
 )
 from src.core.io import load_dict_json
@@ -118,64 +117,11 @@ def load_new_data(player_id):
 
 def prepare_new_data_for_prediction(new_data, skip_ids=True, save_features=False):
     """
-    Prepare the new data for prediction by applying the same feature engineering steps as for the training data.
+    Prepare the new data for prediction, with the function that prepares the training data: same columns, same order.
     """
 
-    # same feature engineering as for training data
-    new_data['starting'] = np.where(new_data['position'] == 'Sub', 0, 1)
-    new_data['h_a'] = np.where(new_data['h_a']=='h', 1, 0)
-    new_data[['league_Bundesliga', 'league_EPL', 'league_La_Liga', 'league_Ligue_1', 'league_Serie_A']] = 0.0
-    new_data[f"league_{new_data['league'].values[0]}"] = 1.0
-    new_data = new_data.drop(columns=['position','league'])
-
-    # ratios
-    new_data['ratio_min_goals_last_3_matches'] = np.where(
-        new_data['goals_last_3_matches'] > 0,
-        new_data['time_last_3_matches'] / new_data['goals_last_3_matches'],
-        MIN_PER_GOAL_FALLBACK
-    )
-
-    new_data['ratio_min_xg_last_3_matches'] = np.where(
-        new_data['xG_last_3_matches'] > 0,
-        new_data['time_last_3_matches'] / new_data['xG_last_3_matches'],
-        MIN_PER_GOAL_FALLBACK
-    )
-
-    new_data['ratio_pts_match'] = np.where(
-        new_data['total_team_matches_before_match'] > 0,
-        new_data['team_pts_before_match'] / new_data['total_team_matches_before_match'],
-        0
-    )
-
-    new_data['ratio_pts_match_opponent'] = np.where(
-        new_data['total_opponent_matches_before_match'] > 0,
-        new_data['opponent_pts_before_match'] / new_data['total_opponent_matches_before_match'],
-        0
-    )
-
-    new_data['ratio_goals_scored'] = np.where(
-        new_data['total_team_matches_before_match'] > 0,
-        new_data['total_team_goals_scored_before_match'] / new_data['total_team_matches_before_match'],
-        0
-    )
-
-    new_data['ratio_xG'] = np.where(
-        new_data['total_team_matches_before_match'] > 0,
-        new_data['total_team_xg_before_match'] / new_data['total_team_matches_before_match'],
-        0
-    )
-
-    new_data['ratio_goals_conceded_opponent'] = np.where(
-        new_data['total_opponent_matches_before_match'] > 0,
-        new_data['total_opponent_goals_conceded_before_match'] / new_data['total_opponent_matches_before_match'],
-        0
-    )
-
-    new_data['ratio_xga_opponent'] = np.where(
-        new_data['total_opponent_matches_before_match'] > 0,
-        new_data['total_opponent_xga_before_match'] / new_data['total_opponent_matches_before_match'],
-        0
-    )
+    # the ids are dropped below, after the file is written
+    new_data = prepare_data_for_ml(new_data, skip_ids=False)
 
     if save_features:
         new_data.to_csv(f"{PROCESSED_DATA_DIR}/new_data.csv", index=False)
