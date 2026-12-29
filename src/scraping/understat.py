@@ -4,6 +4,8 @@ import time
 import pandas as pd
 from understatapi import UnderstatClient
 from understatapi.exceptions import InvalidMatch
+from src.processing.players import build_clean_players_dataset
+from src.processing.rankings import rank_top_scorers
 from src.processing.team_metrics import calculate_team_metrics_global
 from src.core.config import (
     SEASONS, LAST_3_SEASONS, LEAGUES, YEAR, UNDERSTAT_LEAGUE_TO_CODE,
@@ -123,25 +125,8 @@ def create_top_n_european_scorers_dataset(top_n=50, nb_seasons=3):
 
     df = pd.read_csv(f"{RAW_DATA_DIR}/{ALL_PLAYERS_FILE}")
     df_last_seasons = df[df["season"] >= (YEAR - nb_seasons)]
-    df_last_seasons = df_last_seasons.sort_values("season")
 
-    grouped = df_last_seasons.groupby(["id", "player_name"]).agg(
-        goals=("goals", "sum"),
-        assists=("assists", "sum"),
-        matches=("games", "sum"),
-        minutes=("time", "sum"),
-        team=("team_title", "last")   # last club
-    ).reset_index()
-
-    grouped = grouped.sort_values(
-        ["goals", "assists"],
-        ascending=[False, False]
-    ).head(top_n).reset_index(drop=True)
-
-    grouped["rank"] = range(1, len(grouped) + 1)
-    grouped["min/goal"] = grouped["minutes"] / grouped["goals"]
-
-    return grouped
+    return rank_top_scorers(build_clean_players_dataset(df_last_seasons), top_n)
 
 
 def create_players_goals_dataset(df_players, nb_seasons):

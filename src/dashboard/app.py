@@ -2,6 +2,7 @@ import streamlit as st
 import numpy as np
 import pandas as pd
 from src.dashboard.formatting import color_delay
+from src.processing.rankings import rank_top_scorers
 from src.core.config import CLEAN_PLAYERS_FILE, DELAY_SCORE_FILE, PROCESSED_DATA_DIR, REL_THR, SEASONS
 
 # -----------------------------
@@ -94,35 +95,20 @@ if page == "⚽ Top Scorers":
     # Selection league
     if selected_league != "Europe":
         filtered = filtered[filtered["league"] == selected_league]
-    
-    # Multiple seasons aggregation
-
-    filtered = filtered.sort_values(["season", "goals"])
-    grouped = filtered.groupby(["id", "player"]).agg(
-        goals=("goals", "sum"),
-        assists=("assists", "sum"),
-        matches=("games", "sum"),
-        minutes=("time", "sum"),
-        team=("team", "last") # last club
-    ).reset_index()
-
-    # When a player has played for multiple clubs in the same season, we keep the last one
-    grouped["team"] = grouped["team"].apply(lambda x: x.split(",")[1].strip() if "," in x else x)
 
     # -----------------------------
     # Ranking
     # -----------------------------
 
-    grouped = grouped.sort_values(["goals", "assists"],ascending=[False, False]).head(top_n)
-    grouped["rank"] = range(1, len(grouped) + 1)
-    grouped["min/goal"] = np.ceil(grouped["minutes"] / grouped["goals"])
+    ranking = rank_top_scorers(filtered, top_n)
+    ranking["min/goal"] = np.ceil(ranking["min/goal"]) # rounded for display only
 
     # -----------------------------
     # Table
     # -----------------------------
 
     st.dataframe(
-        grouped[
+        ranking[
             ["rank", "player", "team", "goals", "assists", "matches", "min/goal"]
         ],
         hide_index=True,
