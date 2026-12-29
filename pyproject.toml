@@ -39,3 +39,9 @@ namespaces = false
 
 [tool.ruff.lint]
 select = ["F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: rebuilds the real datasets (a few seconds); skip with -m 'not slow'",
+]
