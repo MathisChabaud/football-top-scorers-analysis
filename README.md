@@ -28,9 +28,9 @@ football-top-scorers-analysis/
 ├── data/
 │   ├── raw/                    # Raw data from Understat
 │   ├── processed/              # Cleaned datasets (generated, not tracked)
-│   └── dictionaries/           # Model parameters & mappings
+│   └── dictionaries/           # Mappings & team metrics (cannot be re-scraped)
 │
-├── results/                    # Model evaluation metrics & strategy backtest results
+├── results/                    # Tuned hyperparameters, model metrics & backtest results
 │
 ├── scripts/
 │   ├── update_data.py
@@ -44,7 +44,7 @@ football-top-scorers-analysis/
 │   ├── betting/
 │   ├── dashboard/
 │   ├── ml/
-│   ├── pipeline/               # data.py: step tables + scrape() / rebuild()
+│   ├── pipeline/               # one module per task: data.py, evaluate_models.py, predict.py
 │   ├── processing/
 │   └── scraping/
 │
@@ -181,10 +181,15 @@ python3 -m scripts.evaluate_models
 This script:
 1. **Loads and filters data** - Loads processed match data with engineered features, keeping only players with `reliability_score ≥ REL_THR`.
 2. **Splits data** - Performs random train/test split.
-3. **Tunes hyperparameters** - Finds and saves optimal parameters for Logistic Regression, Random Forest, and XGBoost to `data/dictionaries/best_ml_params.json`. Optimization uses F-beta score with 5-fold cross-validation on the training set only.
+3. **Tunes hyperparameters** - Finds optimal parameters for Logistic Regression, Random Forest, and XGBoost. Optimization uses F-beta score with 5-fold cross-validation on the training set only.
 4. **Trains & evaluates models** - Trains each model with its optimal parameters and evaluates performance.
 5. **Optimizes threshold** - Finds the optimal probability threshold for `y_pred` and computes corresponding metrics.
-6. **Saves results** - Exports all evaluation metrics to `results/model_evaluation_results.json`.
+6. **Saves results** - Exports the optimal parameters to `results/best_ml_params.json` and all evaluation metrics to `results/model_evaluation_results.json`.
+
+**Run it before `scripts.predict` and `scripts.evaluate_strategies`**: both read
+`results/best_ml_params.json` and stop with an explicit message if the file, or the
+model they need, is missing. The file is committed, so a fresh clone can skip this
+step; re-run it after changing a feature, a parameter grid or the list of models.
 
 ### Making Predictions for Future Matches
 

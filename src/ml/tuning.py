@@ -3,7 +3,6 @@ from sklearn.model_selection import StratifiedKFold, GridSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import fbeta_score, make_scorer
-from src.core.io import save_dict_json
 from src.ml.models import get_model
 from src.core.config import BETA
 
@@ -39,7 +38,8 @@ def run_search(pipeline, params, X, y):
 
 def find_best_parameters(X_train, y_train):
     """
-    Find the best parameters for each model using GridSearchCV and return the results in a DataFrame.
+    Find the best parameters for each model using GridSearchCV and return the results in a DataFrame,
+    along with the best parameters as {model_name: params}.
     """
 
     pipelines = {
@@ -91,16 +91,3 @@ def find_best_parameters(X_train, y_train):
                             for k, v in searches[name].best_params_.items()}
 
     return results, best_params
-
-
-def compute_and_save_best_parameters(X, y):
-    """
-    Compute the best parameters for each model and save them in a JSON file.
-    """
-
-    results, best_params = find_best_parameters(X, y)
-
-    # Sauvegarder dans un fichier JSON
-    save_dict_json(best_params, "best_ml_params")
-
-    return best_params

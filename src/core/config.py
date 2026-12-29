@@ -32,7 +32,7 @@ PROCESSED_DATA_DIR = "data/processed"
 
 DICTS_DIR = "data/dictionaries"
 
-RESULTS_DIR = "results" # model evaluation metrics and strategy backtest results
+RESULTS_DIR = "results" # tuned hyperparameters, model evaluation metrics and strategy backtest results
 
 # =========================
 # ML

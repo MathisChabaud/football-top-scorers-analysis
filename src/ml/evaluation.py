@@ -1,10 +1,9 @@
 import numpy as np
 from sklearn.metrics import accuracy_score, fbeta_score, precision_score, recall_score
 from src.ml.split import classic_train_test_split
-from src.ml.tuning import compute_and_save_best_parameters
+from src.ml.tuning import find_best_parameters
 from src.ml.models import train_and_predict
-from src.core.io import save_dict_json
-from src.core.config import BETA, REL_THR, RESULTS_DIR
+from src.core.config import BETA, REL_THR
 from src.core.logger import logger
 
 
@@ -47,9 +46,12 @@ def filter_players_by_reliability(df_features):
     return df_filtered
 
 
-def models_evaluation(df_features, save_results=False):
+def models_evaluation(df_features, params=None):
     """
-    Evaluate the performance of different models on the given features and save the results if specified.
+    Evaluate the performance of different models on the given features.
+    Return (results, best_params) and write nothing.
+
+    params: dict, {model_name: hyperparameters}. If None, run the grid search on the training set (about 2 min).
     """
     
     # Filter players based on reliability
@@ -58,13 +60,16 @@ def models_evaluation(df_features, save_results=False):
     # Split the data by classic train-test split
     X_train, X_test, y_train, y_test = classic_train_test_split(df)
 
-    # Compute and save the best parameters on the training set for each model
-    best_params = compute_and_save_best_parameters(X_train, y_train)
+    # Compute the best parameters on the training set for each model, unless they are given
+    if params is None:
+        _, best_params = find_best_parameters(X_train, y_train)
+    else:
+        best_params = params
 
     # Train and predict with each model
-    y_lr, y_proba_lr = train_and_predict(X_train, y_train, X_test, "logistic_regression")
-    y_rf, y_proba_rf = train_and_predict(X_train, y_train, X_test, "random_forest")
-    y_xgb, y_proba_xgb = train_and_predict(X_train, y_train, X_test, "xgboost")
+    y_lr, y_proba_lr = train_and_predict(X_train, y_train, X_test, "logistic_regression", best_params["logistic_regression"])
+    y_rf, y_proba_rf = train_and_predict(X_train, y_train, X_test, "random_forest", best_params["random_forest"])
+    y_xgb, y_proba_xgb = train_and_predict(X_train, y_train, X_test, "xgboost", best_params["xgboost"])
 
     # Evaluate predictions for each model
     metrics_lr = evaluate_predictions(y_test, y_lr)
@@ -84,10 +89,10 @@ def models_evaluation(df_features, save_results=False):
     logger.info(f"Random Forest - Best Threshold: {thr_rf:.2f}, Accuracy: {scores_rf['accuracy']:.2f}, Precision: {scores_rf['precision']:.2f}, Recall: {scores_rf['recall']:.2f}, F-BETA: {scores_rf['fbeta']:.2f}")
     logger.info(f"XGBoost - Best Threshold: {thr_xgb:.2f}, Accuracy: {scores_xgb['accuracy']:.2f}, Precision: {scores_xgb['precision']:.2f}, Recall: {scores_xgb['recall']:.2f}, F-BETA: {scores_xgb['fbeta']:.2f}")
 
-    if save_results:
-        results = {
-            "logistic_regression": {"metrics": metrics_lr, "best_threshold": thr_lr, "threshold_metrics": scores_lr},
-            "random_forest": {"metrics": metrics_rf, "best_threshold": thr_rf, "threshold_metrics": scores_rf},
-            "xgboost": {"metrics": metrics_xgb, "best_threshold": thr_xgb, "threshold_metrics": scores_xgb}
-        }
-        save_dict_json(results, "model_evaluation_results", directory=RESULTS_DIR)
+    results = {
+        "logistic_regression": {"metrics": metrics_lr, "best_threshold": thr_lr, "threshold_metrics": scores_lr},
+        "random_forest": {"metrics": metrics_rf, "best_threshold": thr_rf, "threshold_metrics": scores_rf},
+        "xgboost": {"metrics": metrics_xgb, "best_threshold": thr_xgb, "threshold_metrics": scores_xgb}
+    }
+
+    return results, best_params

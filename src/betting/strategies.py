@@ -4,6 +4,7 @@ from src.ml.models import train_and_predict
 from src.ml.split import train_test_split_by_date
 from src.processing.ml_features_processing import create_features_dataset, prepare_data_for_ml
 from src.core.config import PROCESSED_DATA_DIR, ODDS, RAW_DATA_DIR, RESULTS_DIR, STAKE, REL_THR
+from src.core.io import load_best_params
 
 
 def select_reliable_player_lines(df_matches):
@@ -339,12 +340,13 @@ def strategy_5(df_matches_goals, bet_after_avg_delay=True, delay_prop=1.0):
     return df_matches_goals, df_days
 
 
-def strategy_6(df_features_with_ids, model_name, threshold=0.5):
+def strategy_6(df_features_with_ids, model_name, params, threshold=0.5):
     """
     Strategy 6: Global martingale strategy with model predictions.
     The model predicts a goal if the predicted probability of scoring is above the threshold.
 
     model_name can be "logistic_regression", "random_forest" or "xgboost".
+    params: dict, hyperparameters of this model.
     """
 
     # Select only reliable player lines
@@ -355,7 +357,7 @@ def strategy_6(df_features_with_ids, model_name, threshold=0.5):
     X_train_for_fit =  X_train.drop(columns=['match_id', 'date', 'player_id'])
     X_test_for_predict = X_test.drop(columns=['match_id', 'date', 'player_id'])
 
-    y, y_proba = train_and_predict(X_train_for_fit, y_train, X_test_for_predict, model_name)
+    y, y_proba = train_and_predict(X_train_for_fit, y_train, X_test_for_predict, model_name, params)
 
     # Create a dataframe with the matches, the true labels, the predicted probabilities and the predicted labels
     df_matches = pd.concat([X_test, y_test], axis=1)
@@ -495,41 +497,44 @@ def create_results_dataset_for_ml_strat():
     Create a dataset with the results of the different parameters choices for strategy 6 (ML).
     """
 
+    best_params = load_best_params(["logistic_regression", "xgboost"])
+    params_lr, params_xgb = best_params["logistic_regression"], best_params["xgboost"]
+
     df_features = create_features_dataset()
     df_features_with_ids = prepare_data_for_ml(features_data=df_features, skip_ids=False, save_features=False)
 
     results = []
-    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", threshold=0)
+    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_noML", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", threshold=0.5)
+    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0.5)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_lr_0.5", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", threshold=0.53)
+    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0.53)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_lr_0.53", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", threshold=0.55)
+    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0.55)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_lr_0.55", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", threshold=0.6)
+    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0.6)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_lr_0.6", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", threshold=0.65)
+    df, df_days = strategy_6(df_features_with_ids, model_name="logistic_regression", params=params_lr, threshold=0.65)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_lr_0.65", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", threshold=0.5)
+    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", params=params_xgb, threshold=0.5)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_xgb_0.5", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", threshold=0.53)
+    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", params=params_xgb, threshold=0.53)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_xgb_0.53", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", threshold=0.55)
+    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", params=params_xgb, threshold=0.55)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_xgb_0.55", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", threshold=0.6)
+    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", params=params_xgb, threshold=0.6)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_xgb_0.6", **kpis})
-    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", threshold=0.65)
+    df, df_days = strategy_6(df_features_with_ids, model_name="xgboost", params=params_xgb, threshold=0.65)
     kpis = compute_kpis_for_ml_strat(df, df_days)
     results.append({"strategy": "strategy_6_xgb_0.65", **kpis})
 

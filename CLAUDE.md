@@ -7,7 +7,7 @@ ML/statistical pipeline predicting whether one of the top 50 European scorers wi
 - **Never run `python -m scripts.update_data`.** Understat has been down since early November 2026; a partial scrape would overwrite `data/raw/`, the only working copy, which cannot be regenerated. To rebuild derived data use `python -m scripts.rebuild_processed`: offline, writes only to `data/processed/`.
 - **`data/raw/` is off limits, with no exception**: never write to, delete or move anything under it, whatever the command and whatever approval is in force.
 - For the duration of the refactor (`docs/revue/04-plan-de-refonte.md`, until chantier D is done) you have my standing approval to overwrite `data/processed/` and `results/` without asking first. `scripts.rebuild_processed --dry-run` lists the targets without writing.
-- Anything that writes to `data/dictionaries/` still needs my approval first: tell me what it will overwrite and wait. Until chantier A2 moves it to `results/`, this includes `best_ml_params.json`, written by `scripts.evaluate_models`.
+- Anything that writes to `data/dictionaries/` still needs my approval first: tell me what it will overwrite and wait. Only the scraper writes there.
 - `data/dictionaries/match_league_map.json`, `team_id_mapping.json` and `all_team_metrics_before_match.json` are **not** regenerable from `data/raw/`: they come from a separate scrape of ~2900 HTTP calls to a site that is down. The committed copies are the only ones. Never delete, truncate or regenerate them.
 - No git command that pushes or rewrites history (`push`, `rebase`, `reset --hard`, `filter-repo`) unless I explicitly ask for it.
 
@@ -28,7 +28,7 @@ Run everything **from the repo root**: `src/core/config.py` holds data paths as 
 ```bash
 python -m scripts.rebuild_processed    # offline rebuild of data/processed/ (--dry-run lists targets)
 python -m scripts.update_data          # full scrape + rebuild (NEVER run it, see guardrails)
-python -m scripts.evaluate_models      # tuning + eval of the 3 models -> best_ml_params.json, results/
+python -m scripts.evaluate_models      # tuning + eval of the 3 models -> the 2 JSON files in results/
 python -m scripts.evaluate_strategies  # backtests strategies 1-6 -> the 2 CSVs in results/
 python -m scripts.predict              # single-player prediction (needs network)
 streamlit run src/dashboard/app.py     # dashboard
@@ -43,7 +43,7 @@ streamlit run src/dashboard/app.py     # dashboard
 
 A strictly sequential chain of files on disk, no in-memory orchestration: each step reads what the previous one wrote, so order matters and a failed step silently poisons everything downstream.
 
-**`src/pipeline/data.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them.
+**`src/pipeline/data.py` is the authoritative ordering**, as two tables of `(label, callable, [files written])`. The scripts are thin wrappers over them; `scripts.evaluate_models` and `scripts.predict` likewise wrap the module of the same name in `src/pipeline/`.
 
 - `SCRAPE_STEPS` / `scrape()` — 3 network steps: `update_raw_data` → the 3 raw CSVs; `refresh_match_league_mapping` → `match_league_map.json`; `create_team_mappings` → `team_id_mapping.json` + `all_team_metrics_before_match.json`.
 - `REBUILD_STEPS` / `rebuild()` — 4 offline steps, in order: `build_clean_players_dataset` → `all_players_data_clean.csv` (dashboard only); `create_matches_goals_dataset` → `matches_goals_top50_last3seasons.csv`; `create_delay_score_dataset` → `top50_players_delay_score.csv`; `create_clean_features_dataset` → `clean_features_dataset.csv` (ML-ready, target = `scored`).
@@ -56,13 +56,13 @@ Two concepts carry the whole project:
 - **`reliability_score`** (`create_delay_score_dataset`): `0.50·avg_delay + 0.30·std_delay + 0.20·big_drought_freq`, each min-max scaled then inverted so higher = more regular scorer. `config.REL_THR` (0.73) filters players for **both** ML training and the backtests, so changing it moves every downstream number.
 - `all_team_metrics_before_match.json` is keyed by `"{match_id}_{team_id}"` and holds each team's pre-match cumulative form; the feature builder joins on it for the player's team and again for the opponent.
 
-**Tracking.** `data/raw/` and `data/dictionaries/` are committed on purpose (1-6 MB, not re-scrapable). `data/processed/` is **not** tracked — fully regenerable by `scripts.rebuild_processed`; never re-add it. `results/` **is** tracked and holds the three published outputs (`model_evaluation_results.json`, the 2 strategy CSVs); `save_dict_json` writes to `DICTS_DIR` unless given `directory=RESULTS_DIR`. The tag `baseline-before-refactor` is the non-regression reference. The four offline artifacts are deterministic (rebuilt identically, 2026-11-26), so rebuild + diff works as a regression check.
+**Tracking.** `data/raw/` and `data/dictionaries/` are committed on purpose (1-6 MB, not re-scrapable). `data/processed/` is **not** tracked — fully regenerable by `scripts.rebuild_processed`; never re-add it. `results/` **is** tracked and holds the four published outputs (`best_ml_params.json`, `model_evaluation_results.json`, the 2 strategy CSVs); `save_dict_json` and `load_dict_json` (`src/core/io.py`) use `DICTS_DIR` unless given `directory=RESULTS_DIR`. The tag `baseline-before-refactor` is the non-regression reference. The four offline artifacts are deterministic (rebuilt identically, 2026-11-26), so rebuild + diff works as a regression check.
 
 ## ML layer
 
-`src/ml/` is split by concern: `split.py` (random stratified vs. chronological `train_test_split_by_date`), `tuning.py` (`GridSearchCV`, 5-fold stratified, refit on F-beta), `models.py` (factory + `train_and_predict`), `evaluation.py` (metrics + threshold search).
+`src/ml/` is split by concern: `split.py` (random stratified vs. chronological `train_test_split_by_date`), `tuning.py` (`GridSearchCV`, 5-fold stratified, refit on F-beta), `models.py` (factory + `train_and_predict`), `evaluation.py` (metrics + threshold search). Nothing in it reads or writes a file: `src/pipeline/` does.
 
-- `train_and_predict` **loads hyperparameters from `data/dictionaries/best_ml_params.json`**. Run `scripts.evaluate_models` at least once before `scripts.predict` or strategy 6, otherwise the params are stale or missing.
+- `train_and_predict` takes its hyperparameters as an argument. `scripts.predict` and strategy 6 get them from `results/best_ml_params.json` through `load_best_params`, which raises if the file or the model is missing. It cannot detect stale params: re-run `scripts.evaluate_models` after changing features or grids.
 - `config.BETA = 0.4` makes F-beta favour precision over recall — deliberate: a false positive costs a real stake.
 - `StandardScaler` is applied **only** for `logistic_regression`; tree models get raw features.
 

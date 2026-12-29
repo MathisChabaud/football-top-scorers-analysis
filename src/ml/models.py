@@ -2,7 +2,6 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
-from src.core.io import load_dict_json
 
 
 def get_model(model_name, params):
@@ -48,14 +47,12 @@ def predict(model_trained, X_test):
     return y_pred, y_pred_proba
 
 
-def train_and_predict(X_train, y_train, new_X, model_name, params_dictname="best_ml_params"):
+def train_and_predict(X_train, y_train, new_X, model_name, params):
     """
     Train the specified model and predict the target variable for new data.
-    Suppose that the best parameters for the models are stored in a JSON file, and we load them based on the model name.
-    """
 
-    all_params = load_dict_json(params_dictname)
-    params = all_params.get(model_name)
+    params: dict, hyperparameters of this model (see load_best_params for the tuned ones).
+    """
 
     if model_name == "logistic_regression":
         X_train, new_X = scale_features(X_train, new_X)
