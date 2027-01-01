@@ -41,7 +41,7 @@ def compute_common_kpis(df: pd.DataFrame, df_days: pd.DataFrame) -> dict:
         "prop_winning_bets": (df["gain"] > 0).sum() / nb_bets if nb_bets > 0 else 0,
         "final_gain": final_gain,
         "max_cumulative_gain": df["cumulative_gain"].max(),
-        "max_cumulative_loss": lowest_cumulative_gain if lowest_cumulative_gain <= 0 else 1,
+        "max_cumulative_loss": min(lowest_cumulative_gain, 0),  # 0 if the gain never goes below 0
         "max_gain_day": df_days["daily_gain"].max(),
         "max_loss_day": df_days["daily_gain"].min(),
         "roi": final_gain / total_stake if total_stake > 0 else 0,

@@ -73,6 +73,13 @@ def test_three_losses_in_a_row_are_counted(df_bets, df_days):
 
 
 @pytest.mark.parametrize("compute", [compute_kpis, compute_kpis_for_ml_strat])
+def test_a_gain_that_never_goes_below_zero_is_not_a_loss(df_bets, df_days, compute):
+    df_bets["cumulative_gain"] = [3, 1, 1, 5]
+
+    assert compute(df_bets, df_days)["max_cumulative_loss"] == 0
+
+
+@pytest.mark.parametrize("compute", [compute_kpis, compute_kpis_for_ml_strat])
 def test_no_bet_gives_zeros_instead_of_a_division_by_zero(compute):
     df_bets = pd.DataFrame({
         "player_id": 1, "match_id": [101, 102, 103],
