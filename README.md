@@ -30,7 +30,7 @@ football-top-scorers-analysis/
 │   ├── processed/              # Cleaned datasets (generated, not tracked)
 │   └── dictionaries/           # Mappings & team metrics (cannot be re-scraped)
 │
-├── results/                    # Tuned hyperparameters, model metrics, backtest results, baselines & their provenance
+├── results/                    # Tuned hyperparameters, model metrics, backtest results, risk, baselines & their provenance
 │
 ├── scripts/
 │   ├── update_data.py
@@ -108,18 +108,18 @@ strategy backtests all run.
 ## Tests
 
 ```bash
-pytest                  # everything, about 15 seconds
+pytest                  # everything, about 20 seconds
 pytest -m "not slow"    # without the regression tests
 ```
 
 No network access is required, and nothing is written to `data/` or `results/`.
 
 - **Unit tests** check the delay timeline, the features, the chronological split, the
-  models, the baselines, the confidence intervals, the betting engine, its KPIs, the row
+  models, the baselines, the confidence intervals, the betting engine, its KPIs, the risk, the row
   built for a prediction (with a fake Understat) and the provenance record, on small
   made-up data.
 - **Regression tests** rebuild the processed datasets, the model metrics, the strategy
-  results and the baselines in a temporary folder, and compare them byte for byte with
+  results, their risk and the baselines in a temporary folder, and compare them byte for byte with
   `tests/regression/expected_outputs.json`. They assume the versions of
   `requirements-lock.txt`. The grid search is not covered. They also fail if a file of
   `results/` is out of date.
@@ -251,9 +251,11 @@ Simulate and backtest betting strategies using historical data:
 python3 -m scripts.evaluate_strategies
 ```
 
-This script generates three result datasets:
+This script generates five result datasets:
 - `results/strategy_1_5_results.csv` contains KPIs for strategies 1 to 5 (non-ML based) across various parameter configurations.
 - `results/strategy_6_results.csv` contains KPIs for strategy 6 (progressive stake using ML predictions) across various parameter configurations. For Strategy 6, the ML model is trained on the first 80% of matches (chronologically) and applied on the most recent 20%.
+- `results/strategy_risk.csv` gives the price and the capital that each strategy needs: break-even odds, longest losing run, highest stake, bankroll and return on that bankroll. It also gives the gain of the same bets with a fixed stake, with a 95% confidence interval (bootstrap, 10,000 draws).
+- `results/odds_sensitivity.csv` gives the final gain of each strategy at seven odds, from 1.70 to 2.00, next to the win rate that breaks even at these odds.
 - `results/baselines.csv` compares the two models of strategy 6 with rules that need no model. Each rule gets its accuracy on all the matches, and the win rate and gain of fixed-stake bets on the starting players for whom it predicts a goal. Both rates have a 95% confidence interval (Wilson).
 
 The rules of `baselines.csv` are judged on two sets of matches (column `evaluated_on`):

@@ -12,8 +12,8 @@
         }
     },
     "evaluate_strategies": {
-        "started_at": "2027-01-01T15:00:30+00:00",
-        "git_commit": "89ceda3e469c63152ddddbeebf948e45d60bb7f6",
+        "started_at": "2027-01-01T15:47:51+00:00",
+        "git_commit": "1f3adcffb501268ed64079314d7732e636017085",
         "code_modified": false,
         "inputs": {
             "results/best_ml_params.json": "d7a760ff75b956b0957f712c7e86d9378e562354a8b14ed5feff55a42df86cca",
@@ -26,6 +26,8 @@
         "outputs": {
             "results/strategy_1_5_results.csv": "a67b65456cfe630ebe50d364db5ac9851a37ec045f8dba64df8fde8f234e9763",
             "results/strategy_6_results.csv": "09860fc5a7c109b629eb96d4bfc008f668be45e97c5e07a8b768209069a1fd2f",
+            "results/strategy_risk.csv": "a24c6f395b829f71eb0402276af1804a1d3a94774dd5f43039b14b4241a05b5f",
+            "results/odds_sensitivity.csv": "adc49afd19d49cf03cf0e182876c4af6db2a4aef4975704ca49ae65065b8191d",
             "results/baselines.csv": "0b47ae9a30a8419bd113454fbf6d2f499c99357f529a5d23cdebfc3a92aa571a"
         }
     }

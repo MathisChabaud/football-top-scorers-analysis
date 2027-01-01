@@ -29,7 +29,7 @@ from src.pipeline.provenance import fingerprints
 pytestmark = pytest.mark.slow
 
 # Written by evaluate_strategies
-STRATEGY_FILES = [STRATEGY_1_5_FILE, STRATEGY_6_FILE, BASELINES_FILE]
+STRATEGY_FILES = [STRATEGY_1_5_FILE, STRATEGY_6_FILE, STRATEGY_RISK_FILE, ODDS_SENSITIVITY_FILE, BASELINES_FILE]
 
 
 @pytest.fixture(scope="module")
