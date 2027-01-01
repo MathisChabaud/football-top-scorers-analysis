@@ -59,7 +59,7 @@ def fake_team_matches(team_name, season):
 
 
 @pytest.fixture
-def known_data(df_matches_goals, df_delay_score, team_mapping, team_metrics):
+def known_data(df_matches_goals, team_mapping, team_metrics):
     """The files read by src/pipeline/predict.py, as they are before match 104."""
 
     before_match_203 = {
@@ -72,8 +72,6 @@ def known_data(df_matches_goals, df_delay_score, team_mapping, team_metrics):
 
     return {
         "df_matches_goals": df_matches_goals[~df_matches_goals["match_id"].isin([104, 105])],
-        # Player 1 has waited 20 minutes since the last goal, and usually waits 100 +- 50
-        "df_delay_score": df_delay_score.assign(delay_score=[-1.6, 9.0, 9.0]),
         "team_mapping": team_mapping,
         # Not the values of the other teams: taking the wrong team or match must be visible
         "team_metrics": {**team_metrics, "203_2": {**team_metrics["203_2"], **before_match_203}},
@@ -83,7 +81,7 @@ def known_data(df_matches_goals, df_delay_score, team_mapping, team_metrics):
 def test_new_data_describes_the_next_match(known_data):
     new_data = load_new_data(1, starting=True, **known_data, match_provider=fake_team_matches)
 
-    # The row starts as a copy of match 103, then every field is overwritten. Except for the three
+    # The row starts as a copy of match 103, then every field is overwritten. Except for the two
     # marked "copied", each value below differs from the one of match 103, so a forgotten field is
     # seen. A new raw feature in create_features_dataset also fails here, until it is handled.
     assert len(new_data) == 1
@@ -95,8 +93,6 @@ def test_new_data_describes_the_next_match(known_data):
         "league": "EPL",  # copied
         "h_a": "a",
         "minutes_since_last_goal_before_match": 20,
-        "reliability_score": 0.9,  # copied
-        "delay_score": -1.6,
         # Player 1 in matches 101, 102 and 103
         "time_last_3_matches": 90 + 90 + 90,
         "goals_last_3_matches": 1 + 0 + 2,
@@ -136,19 +132,19 @@ def test_prepared_row_has_the_training_columns(known_data):
     assert prepare_new_data_for_prediction(new_data).columns.tolist() == training.columns.tolist()
 
 
-def test_the_model_trains_on_the_columns_of_the_new_row(known_data, monkeypatch, tmp_path):
+def test_the_model_trains_on_the_columns_of_the_new_row(known_data, df_delay_score, monkeypatch, tmp_path):
     """predict_next_match, on files written like those of data/processed/. Only the model is replaced."""
 
     training = prepare_data_for_ml(create_features_dataset(**known_data), skip_ids=False)
     assert set(ID_COLUMNS) < set(training)  # the file has the ids: they must not reach the model
     training.to_csv(tmp_path / CLEAN_FEATURES_FILE, index=False)
     known_data["df_matches_goals"].to_csv(tmp_path / MATCHES_GOALS_FILE, index=False)
-    known_data["df_delay_score"].to_csv(tmp_path / DELAY_SCORE_FILE, index=False)
+    df_delay_score.to_csv(tmp_path / DELAY_SCORE_FILE, index=False)
     dictionaries = {TEAM_ID_MAPPING_JSON: known_data["team_mapping"], TEAM_METRICS_JSON: known_data["team_metrics"]}
-    columns = []
+    given = []
 
     def fake_train_and_predict(X_train, y_train, new_X, model_name, params):
-        columns.extend([X_train.columns.tolist(), new_X.columns.tolist()])
+        given.extend([X_train, new_X])
         return [1], [0.6]
 
     monkeypatch.setattr(predict, "PROCESSED_DATA_DIR", tmp_path)
@@ -159,9 +155,13 @@ def test_the_model_trains_on_the_columns_of_the_new_row(known_data, monkeypatch,
 
     predict.predict_next_match(1, "xgboost", starting=True)
 
-    of_training, of_new_row = columns
-    assert of_training == of_new_row
-    assert not set(ID_COLUMNS) & set(of_training)
+    X_train, new_X = given
+    assert X_train.columns.tolist() == new_X.columns.tolist()
+    assert not set(ID_COLUMNS) & set(X_train)
+
+    # Player 1 has waited 20 minutes since the last goal, and usually waits 100 +- 50
+    assert new_X[["reliability_score", "delay_score"]].values.tolist() == [[0.9, -1.6]]
+    assert X_train["reliability_score"].min() == 0.8  # player 2 (0.5) is not reliable
 
 
 @pytest.mark.parametrize("matches", [

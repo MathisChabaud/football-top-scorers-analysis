@@ -85,14 +85,15 @@ def rebuild_clean_features(out_dir):
     """
     Build clean_features_dataset.csv: one row per match of a player, with the features, the
     target and the ids. The ids (ID_COLUMNS) must be dropped before training a model.
+    reliability_score and delay_score are not in it: whoever reads it adds them, with
+    add_delay_features and statistics that stop at the right date.
     """
 
     df_matches_goals = pd.read_csv(f"{out_dir}/{MATCHES_GOALS_FILE}")
-    df_delay_score = pd.read_csv(f"{out_dir}/{DELAY_SCORE_FILE}")
     team_mapping = load_dict_json(TEAM_ID_MAPPING_JSON)
     team_metrics = load_dict_json(TEAM_METRICS_JSON)
 
-    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    df_features = create_features_dataset(df_matches_goals, team_mapping, team_metrics)
     df_clean_features = prepare_data_for_ml(df_features, skip_ids=False)
     df_clean_features.to_csv(f"{out_dir}/{CLEAN_FEATURES_FILE}", index=False)
 
@@ -125,8 +126,8 @@ SCRAPE_STEPS = [
 
 # Offline half. Reads data/raw/ and data/dictionaries/, writes only to the folder
 # given to rebuild(), data/processed/ by default. Each callable takes that folder,
-# and the files written are named relative to it. Each step reads what the previous
-# one wrote, so this list is the sequencing contract: do not reorder it.
+# and the files written are named relative to it. A step can read what an earlier one
+# wrote, so this list is the sequencing contract: do not reorder it.
 REBUILD_STEPS = [
     ("Building clean players dataset", rebuild_clean_players, [CLEAN_PLAYERS_FILE]),
     ("Creating matches-goals dataset", rebuild_matches_goals, [MATCHES_GOALS_FILE]),

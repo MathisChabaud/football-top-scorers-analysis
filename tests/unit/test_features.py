@@ -1,9 +1,9 @@
 """
 No feature of a match may know what happened in that match.
 
-Not covered here: reliability_score and delay_score use statistics computed over the whole
-period, future matches included. That leak is known and handled by chantier C4. These tests
-receive fixed delay statistics, so they cannot see it.
+reliability_score and delay_score are added apart, from statistics about each player. Here these
+statistics are fixed. That they ignore the matches to predict is checked in test_delay.py, for
+compute_delay_stats, and in test_evaluation.py, for evaluate_models.
 """
 
 import pandas as pd
@@ -12,19 +12,19 @@ from pandas.testing import assert_frame_equal
 
 from src.core.config import MIN_PER_GOAL_FALLBACK
 from src.processing.features import (
-    LEAGUE_COLUMNS, add_ratio_features, create_features_dataset, prepare_data_for_ml,
+    LEAGUE_COLUMNS, add_delay_features, add_ratio_features, create_features_dataset, prepare_data_for_ml,
 )
 from src.processing.inference import prepare_new_data_for_prediction
 from src.processing.matches_goals import create_matches_goals_dataset
 
 
 @pytest.fixture
-def build_features(df_players, match_league_map, df_delay_score, team_mapping, team_metrics):
+def build_features(df_players, match_league_map, team_mapping, team_metrics):
     """Return a function running the whole chain, from matches and goals to the ML features."""
 
     def build(df_matches, df_goals):
         df_matches_goals = create_matches_goals_dataset(df_matches, df_goals, df_players, match_league_map)
-        df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+        df_features = create_features_dataset(df_matches_goals, team_mapping, team_metrics)
         return prepare_data_for_ml(df_features, skip_ids=False)
 
     return build
@@ -81,7 +81,8 @@ def test_recent_form_covers_the_three_previous_matches(build_features, df_matche
 def test_delay_score_compares_the_wait_with_the_usual_delay(
     df_matches_goals, df_delay_score, team_mapping, team_metrics
 ):
-    df = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    df_features = create_features_dataset(df_matches_goals, team_mapping, team_metrics)
+    df = add_delay_features(df_features, df_delay_score)
     player_1 = df[df["player_id"] == 1].set_index("match_id")
 
     # Player 1 usually waits 100 minutes, with a standard deviation of 50
@@ -89,12 +90,19 @@ def test_delay_score_compares_the_wait_with_the_usual_delay(
     assert player_1["delay_score"].tolist() == pytest.approx([-0.8, 1.0, -1.6, -1.8])
     assert player_1["reliability_score"].tolist() == [0.9] * 4
 
+    # Their place matters: random forest and XGBoost draw columns by position
+    first = df.columns.get_loc("minutes_since_last_goal_before_match")
+    assert df.columns[first:first + 4].tolist() == [
+        "minutes_since_last_goal_before_match", "reliability_score", "delay_score", "time_last_3_matches",
+    ]
+    assert_frame_equal(df.drop(columns=["reliability_score", "delay_score"]), df_features)
+
 
 def test_player_without_delay_statistics_gets_nan(
     df_matches_goals, df_delay_score, team_mapping, team_metrics
 ):
     all_but_player_2 = df_delay_score[df_delay_score["player_id"] != 2]
-    df = create_features_dataset(df_matches_goals, all_but_player_2, team_mapping, team_metrics)
+    df = add_delay_features(create_features_dataset(df_matches_goals, team_mapping, team_metrics), all_but_player_2)
 
     # Not 0: that is the delay score of a player whose wait is exactly the usual one.
     # Player 2 has a single row, match 203: before it, no goal to count the wait from.
@@ -103,10 +111,8 @@ def test_player_without_delay_statistics_gets_nan(
     assert not is_missing[df["player_id"] != 2].to_numpy().any()
 
 
-def test_prepare_data_for_ml_leaves_its_input_unchanged(
-    df_matches_goals, df_delay_score, team_mapping, team_metrics
-):
-    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+def test_prepare_data_for_ml_leaves_its_input_unchanged(df_matches_goals, team_mapping, team_metrics):
+    df_features = create_features_dataset(df_matches_goals, team_mapping, team_metrics)
     untouched = df_features.copy()
 
     prepare_data_for_ml(df_features)
@@ -117,10 +123,10 @@ def test_prepare_data_for_ml_leaves_its_input_unchanged(
 def test_inference_row_matches_the_training_row(
     df_matches_goals, df_delay_score, team_mapping, team_metrics
 ):
-    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+    df_features = add_delay_features(create_features_dataset(df_matches_goals, team_mapping, team_metrics), df_delay_score)
     training = prepare_data_for_ml(df_features).drop(columns="scored")
 
-    # What load_new_data returns: one row, which kept its index, without the target
+    # What predict gives: one row, which kept its index, without the target
     new_data = df_features.iloc[[-1]].drop(columns="scored")
     prediction = prepare_new_data_for_prediction(new_data)
 
@@ -135,8 +141,8 @@ def test_inference_row_matches_the_training_row(
     }
 
 
-def test_unknown_league_raises(df_matches_goals, df_delay_score, team_mapping, team_metrics):
-    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
+def test_unknown_league_raises(df_matches_goals, team_mapping, team_metrics):
+    df_features = create_features_dataset(df_matches_goals, team_mapping, team_metrics)
     df_features["league"] = "Eredivisie"
 
     with pytest.raises(ValueError, match="Eredivisie"):

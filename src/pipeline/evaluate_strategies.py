@@ -7,12 +7,14 @@ from src.betting.backtest import (
     create_results_dataset_for_ml_strat, create_risk_dataset, run_strategies_1_5, run_strategy_6,
 )
 from src.core.config import (
-    PROCESSED_DATA_DIR, RAW_DATA_DIR, RESULTS_DIR,
+    PROCESSED_DATA_DIR, RAW_DATA_DIR, RESULTS_DIR, TEST_START,
     MATCHES_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, CLEAN_FEATURES_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE,
     BASELINES_FILE, STRATEGY_RISK_FILE, ODDS_SENSITIVITY_FILE, BEST_PARAMS_JSON,
 )
 from src.core.io import load_best_params
 from src.pipeline.provenance import save_run, start_run
+from src.processing.delay import compute_delay_stats
+from src.processing.features import add_delay_features
 
 
 def evaluate_strategies(processed_dir: Path = PROCESSED_DATA_DIR, results_dir: Path = RESULTS_DIR) -> None:
@@ -40,6 +42,10 @@ def evaluate_strategies(processed_dir: Path = PROCESSED_DATA_DIR, results_dir: P
     df_matches_goals = pd.read_csv(f"{processed_dir}/{MATCHES_GOALS_FILE}")
     df_delay_score = pd.read_csv(f"{processed_dir}/{DELAY_SCORE_FILE}")
     df_features_with_ids = pd.read_csv(f"{processed_dir}/{CLEAN_FEATURES_FILE}")
+
+    # For strategy 6 and the baselines, like evaluate_models: statistics known on the eve of the test
+    delay_stats = compute_delay_stats(df_matches_goals, up_to_date=TEST_START)
+    df_features_with_ids = add_delay_features(df_features_with_ids, delay_stats)
 
     runs = run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
     df_results = create_results_dataset(runs)

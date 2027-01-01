@@ -18,10 +18,12 @@ backtests are in test_results.py.
 import pandas as pd
 import pytest
 
-from src.core.config import CLEAN_FEATURES_FILE, MODEL_RESULTS_JSON
+from src.core.config import CLEAN_FEATURES_FILE, MATCHES_GOALS_FILE, MODEL_RESULTS_JSON, TEST_START
 from src.core.io import load_best_params, save_dict_json
 from src.ml.evaluation import models_evaluation
 from src.pipeline.data import REBUILD_STEPS
+from src.processing.delay import compute_delay_stats
+from src.processing.features import add_delay_features
 
 pytestmark = pytest.mark.slow
 
@@ -35,7 +37,9 @@ def test_processed_dataset(rebuilt_dir, check_fingerprint, name):
 
 
 def test_model_evaluation(rebuilt_dir, check_fingerprint, tmp_path):
-    df_features = pd.read_csv(rebuilt_dir / CLEAN_FEATURES_FILE)
+    # Same preparation as evaluate_models
+    delay_stats = compute_delay_stats(pd.read_csv(rebuilt_dir / MATCHES_GOALS_FILE), up_to_date=TEST_START)
+    df_features = add_delay_features(pd.read_csv(rebuilt_dir / CLEAN_FEATURES_FILE), delay_stats)
     params = load_best_params(["logistic_regression", "random_forest", "xgboost"])
 
     results, _ = models_evaluation(df_features, params=params)

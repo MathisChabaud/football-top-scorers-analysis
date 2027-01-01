@@ -74,7 +74,7 @@ def df_matches_goals(df_matches, df_goals, df_players, match_league_map):
 
 @pytest.fixture
 def df_delay_score():
-    """Delay statistics chosen freely: the feature builder only looks them up."""
+    """Delay statistics chosen freely: add_delay_features only looks them up."""
 
     return pd.DataFrame({
         "player_id": [1, 2, 3],

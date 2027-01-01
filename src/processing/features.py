@@ -45,24 +45,17 @@ def map_player_team_id(df_matches_goals, team_mapping):
     return df_matches_goals
 
 
-def create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics):
+def create_features_dataset(df_matches_goals, team_mapping, team_metrics):
     """
     Create a dataset with features for each top 50 player's match.
+    It only holds what was known before each match. The features that compare the player with their
+    usual delay are added later, by add_delay_features: they depend on the date of the evaluation.
 
     team_mapping: dict, {team name: team id}.
     team_metrics: dict, {"matchid_teamid": cumulative metrics of this team before this match}.
     """
 
     df_matches_goals = df_matches_goals.copy()
-
-    # reliability score, and delay score: a z-score, how unusual the current wait is for this player.
-    # A player missing from df_delay_score gets NaN in both.
-    delay_stats = df_delay_score.set_index('player_id')[['avg_delay', 'std_delay', 'reliability_score']]
-    df_matches_goals = df_matches_goals.join(delay_stats, on='player_id')
-    df_matches_goals['delay_score'] = (
-        (df_matches_goals['minutes_since_last_goal_before_match'] - df_matches_goals['avg_delay'])
-        / df_matches_goals['std_delay']
-    )
 
     # cumulated player minutes, goals and xG in last 3 matches
     df_match_totals = df_matches_goals.groupby(['player_id', 'match_id', 'date']).agg(total_time=('time', 'last'), total_goals=('goals', 'last'), total_xG=('xG', 'last')).reset_index()
@@ -106,7 +99,7 @@ def create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team
 
     # keep only relevant columns for prediction
     df_matches_goals = df_matches_goals[['match_id', 'date', 'player_id', 'position', 'league', 'h_a', 'minutes_since_last_goal_before_match',
-                                        'reliability_score', 'delay_score', 'time_last_3_matches',
+                                        'time_last_3_matches',
                                         'goals_last_3_matches', 'xG_last_3_matches', 'total_team_matches_before_match', 
                                         'team_pts_before_match', 'total_team_goals_scored_before_match', 'total_team_xg_before_match', 
                                         'total_opponent_matches_before_match',  'opponent_pts_before_match', 'total_opponent_goals_conceded_before_match',
@@ -116,6 +109,28 @@ def create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team
     df_matches_goals = df_matches_goals.drop_duplicates(ignore_index=True)
 
     return df_matches_goals    
+
+
+def add_delay_features(df_features: pd.DataFrame, delay_stats: pd.DataFrame) -> pd.DataFrame:
+    """
+    Add reliability_score, and delay_score: a z-score, how unusual the current wait is for this player.
+    A player missing from delay_stats gets NaN in both.
+
+    delay_stats: one row per player, from compute_delay_stats. To judge a model or a bet, they must
+        stop before the first match it is judged on. To predict the next match, they use every match.
+    """
+
+    stats = df_features[['player_id']].join(delay_stats.set_index('player_id'), on='player_id')
+    delay_score = (df_features['minutes_since_last_goal_before_match'] - stats['avg_delay']) / stats['std_delay']
+
+    # Not at the end of the table: random forest and XGBoost draw columns by their position, so
+    # moving these two would be enough to change their predictions
+    df_features = df_features.copy()
+    position = df_features.columns.get_loc('minutes_since_last_goal_before_match') + 1
+    df_features.insert(position, 'reliability_score', stats['reliability_score'])
+    df_features.insert(position + 1, 'delay_score', delay_score)
+
+    return df_features
 
 
 def add_ratio_features(df):

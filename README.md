@@ -134,7 +134,7 @@ Global project constants are centralized in `src/core/config.py`. This file cont
 |-----------|-------------|
 | `YEAR` | Current year used for data filtering and season calculations |
 | `LEAGUES` | List of leagues to scrape from Understat (e.g., EPL, La_Liga, Serie_A) |
-| `TEST_START` | First day of the test set (2025-11-15, during an international break): the models are trained on the earlier matches |
+| `TEST_START` | First day of the test set (2025-11-15, during an international break): the models are trained on the earlier matches, and `reliability_score` is computed on them |
 | `BETA` | F-beta score weight for evaluation and model tuning (β < 1 emphasizes precision over recall) |
 | `REL_THR` | Minimum player reliability score. Only players above this threshold are kept for ML training and betting strategy simulation. Filters out inconsistent players. |
 
@@ -207,7 +207,7 @@ python3 -m scripts.evaluate_models
 ```
 
 This script:
-1. **Loads and filters data** - Loads processed match data with engineered features, keeping only players with `reliability_score ≥ REL_THR`.
+1. **Loads and filters data** - Loads processed match data with engineered features, adds `reliability_score` and `delay_score`, computed from the matches played before `TEST_START` only, and keeps players with `reliability_score ≥ REL_THR`.
 2. **Splits data** - Trains on the matches played before `TEST_START`, and evaluates on the later ones, like strategy 6.
 3. **Tunes hyperparameters** - Finds optimal parameters for Logistic Regression, Random Forest, and XGBoost. Optimization uses F-beta score on the training set only, with 5 chronological folds: each one is validated on the matches that follow those it is trained on.
 4. **Trains & evaluates models** - Trains each model with its optimal parameters and evaluates performance. Accuracy, precision and recall have a 95% confidence interval (Wilson).
