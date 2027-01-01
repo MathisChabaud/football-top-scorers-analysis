@@ -2,10 +2,11 @@ import numpy as np
 import pandas as pd
 
 from src.betting.engine import run_martingale
-from src.betting.kpis import compute_kpis, compute_kpis_for_ml_strat
+from src.betting.kpis import compute_kpis, compute_kpis_for_ml_strat, final_gain_at_odds, risk_kpis
 from src.betting.strategies import (
     split_strategy_6_window, strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6,
 )
+from src.core.config import ODDS_GRID
 from src.core.stats import wilson_interval
 from src.ml.baselines import predict_majority_class, predict_out_of_fold, predict_player_rate
 from src.ml.evaluation import filter_players_by_reliability
@@ -49,6 +50,9 @@ BASELINES_THRESHOLD = 0.5
 # Needed to build the predictions, but never given to a model
 ID_COLUMNS = ["match_id", "date", "player_id"]
 
+# Strategies that were run: {name of the line in results/: (its bets, its gains by day)}
+StrategyRuns = dict[str, tuple[pd.DataFrame, pd.DataFrame]]
+
 
 def name_strategy_6(model_name: str, threshold: float) -> str:
     if threshold == 0:
@@ -57,38 +61,84 @@ def name_strategy_6(model_name: str, threshold: float) -> str:
     return f"strategy_6_{STRATEGY_6_MODELS[model_name]}_{threshold}"
 
 
-def create_results_dataset(
+def run_strategies_1_5(
     df_matches: pd.DataFrame, df_matches_goals: pd.DataFrame, df_delay_score: pd.DataFrame
-) -> pd.DataFrame:
+) -> StrategyRuns:
     """
-    Create a dataset with the results of the different strategies and parameters choices (no ML).
+    Run the different strategies and parameters choices (no ML).
     """
 
     tables = {"matches": df_matches.rename(columns={"id": "match_id"}), "matches_goals": df_matches_goals}
 
-    results = []
+    runs = {}
     for strategy, table, params_to_try in STRATEGIES_1_5:
         for rank, params in enumerate(params_to_try, start=1):
-            df, df_days = strategy(tables[table], df_delay_score, **params)
             name = f"{strategy.__name__}_{rank}" if params else strategy.__name__
-            results.append({"strategy": name, **compute_kpis(df, df_days)})
+            runs[name] = strategy(tables[table], df_delay_score, **params)
 
-    return pd.DataFrame(results)
+    return runs
 
 
-def create_results_dataset_for_ml_strat(df_features_with_ids: pd.DataFrame, best_params: dict) -> pd.DataFrame:
+def run_strategy_6(df_features_with_ids: pd.DataFrame, best_params: dict) -> StrategyRuns:
     """
-    Create a dataset with the results of the different parameters choices for strategy 6 (ML).
+    Run the different parameters choices for strategy 6 (ML).
 
     best_params: dict, {model name: hyperparameters}, with every model of STRATEGY_6_MODELS.
     """
 
-    results = []
-    for config in STRATEGY_6_CONFIGS:
-        df, df_days = strategy_6(df_features_with_ids, params=best_params[config["model_name"]], **config)
-        results.append({"strategy": name_strategy_6(**config), **compute_kpis_for_ml_strat(df, df_days)})
+    return {
+        name_strategy_6(**config): strategy_6(
+            df_features_with_ids, params=best_params[config["model_name"]], **config
+        )
+        for config in STRATEGY_6_CONFIGS
+    }
 
-    return pd.DataFrame(results)
+
+def create_results_dataset(runs: StrategyRuns) -> pd.DataFrame:
+    """
+    Create a dataset with the results of strategies 1 to 5, one line per run.
+    """
+
+    return pd.DataFrame([{"strategy": name, **compute_kpis(df, df_days)} for name, (df, df_days) in runs.items()])
+
+
+def create_results_dataset_for_ml_strat(runs: StrategyRuns) -> pd.DataFrame:
+    """
+    Create a dataset with the results of strategy 6 (ML), one line per run.
+    """
+
+    return pd.DataFrame([
+        {"strategy": name, **compute_kpis_for_ml_strat(df, df_days)} for name, (df, df_days) in runs.items()
+    ])
+
+
+def create_risk_dataset(runs: StrategyRuns) -> pd.DataFrame:
+    """
+    Create a dataset with the price and the capital that each strategy needs, one line per run.
+    """
+
+    return pd.DataFrame([{"strategy": name, **risk_kpis(df)} for name, (df, _) in runs.items()])
+
+
+def create_odds_sensitivity_dataset(runs: StrategyRuns) -> pd.DataFrame:
+    """
+    Create a dataset with the final gain of each strategy at each odds of ODDS_GRID, one line per
+    run and odds.
+
+    break_even_win_rate: share of winning bets from which a bet at these odds makes money on
+    average. For a model, this is the precision it must reach.
+    """
+
+    return pd.DataFrame([
+        {
+            "strategy": name,
+            "odds": odds,
+            "break_even_win_rate": 1 / odds,
+            "final_gain": round(final_gain_at_odds(df, odds), 2),  # 2.8 and not 2.8000000000000114
+        }
+        for name, (df, _) in runs.items()
+        for odds in ODDS_GRID
+    ])
 
 
 def evaluate_rule(df: pd.DataFrame, y_pred: pd.Series | np.ndarray) -> dict:

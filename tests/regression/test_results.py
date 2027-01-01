@@ -15,11 +15,12 @@ Not covered: a change of a parameter grid without a new grid search.
 import hashlib
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from src.core.config import (
-    MODEL_RESULTS_JSON, PROJECT_ROOT, PROVENANCE_JSON, RESULTS_DIR,
-    BASELINES_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE,
+    MODEL_RESULTS_JSON, ODDS, PROJECT_ROOT, PROVENANCE_JSON, RESULTS_DIR,
+    BASELINES_FILE, ODDS_SENSITIVITY_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE, STRATEGY_RISK_FILE,
 )
 from src.core.io import load_dict_json
 from src.pipeline.evaluate_strategies import evaluate_strategies
@@ -49,6 +50,21 @@ def provenance():
 @pytest.mark.parametrize("name", STRATEGY_FILES)
 def test_strategy_results(results_dir, check_fingerprint, name):
     check_fingerprint(results_dir / name, f"results/{name}")
+
+
+def test_every_file_gives_the_same_gains(results_dir):
+    """strategy_risk.csv and odds_sensitivity.csv compute the gains again, from the bets."""
+
+    def read_gains(name):
+        df = pd.read_csv(results_dir / name)
+        if "odds" in df:
+            df = df[df["odds"] == ODDS]
+        return df.set_index("strategy")["final_gain"].astype(float)
+
+    gains = pd.concat([read_gains(STRATEGY_1_5_FILE), read_gains(STRATEGY_6_FILE)])
+
+    for name in [STRATEGY_RISK_FILE, ODDS_SENSITIVITY_FILE]:
+        pd.testing.assert_series_equal(read_gains(name), gains)
 
 
 @pytest.mark.parametrize("name", [*STRATEGY_FILES, f"{MODEL_RESULTS_JSON}.json"])

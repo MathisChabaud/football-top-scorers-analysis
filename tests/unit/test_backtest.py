@@ -2,11 +2,13 @@ import pandas as pd
 import pytest
 
 from src.betting import backtest
+from src.betting.strategies import strategy_1, strategy_4, strategy_5
 from src.core.stats import wilson_interval
 
 
 def test_lines_of_strategies_1_to_5(df_matches, df_matches_goals, df_delay_score):
-    df_results = backtest.create_results_dataset(df_matches, df_matches_goals, df_delay_score)
+    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
+    df_results = backtest.create_results_dataset(runs)
 
     assert df_results["strategy"].tolist() == [
         "strategy_1", "strategy_2_1", "strategy_2_2", "strategy_3", "strategy_4",
@@ -25,9 +27,8 @@ def test_lines_of_strategy_6(monkeypatch):
     monkeypatch.setattr(backtest, "strategy_6", fake_strategy_6)
     params_lr, params_xgb = {"C": 1}, {"max_depth": 3}
 
-    df_results = backtest.create_results_dataset_for_ml_strat(
-        pd.DataFrame(), {"logistic_regression": params_lr, "xgboost": params_xgb}
-    )
+    runs = backtest.run_strategy_6(pd.DataFrame(), {"logistic_regression": params_lr, "xgboost": params_xgb})
+    df_results = backtest.create_results_dataset_for_ml_strat(runs)
 
     assert dict(zip(df_results["strategy"], calls, strict=True)) == {
         "strategy_6_noML": ("logistic_regression", params_lr, 0),
@@ -42,6 +43,39 @@ def test_lines_of_strategy_6(monkeypatch):
         "strategy_6_xgb_0.6": ("xgboost", params_xgb, 0.6),
         "strategy_6_xgb_0.65": ("xgboost", params_xgb, 0.65),
     }
+
+
+def test_risk_has_one_line_per_strategy_and_ignores_the_way_to_stake(df_matches, df_matches_goals, df_delay_score):
+    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
+    df_risk = backtest.create_risk_dataset(runs).set_index("strategy")
+
+    assert df_risk.index.tolist() == list(runs)
+    # Strategies 1, 3 and 4 place the same bets: only the stakes, and the capital, differ
+    same_bets = df_risk.loc[["strategy_1", "strategy_3", "strategy_4"]]
+    for name in ["nb_bets", "break_even_odds", "fixed_stake_gain", "fixed_stake_gain_low", "fixed_stake_gain_high"]:
+        assert same_bets[name].nunique() == 1
+    assert same_bets["max_stake"].tolist() == [1, 2, 2]
+
+
+def test_gain_at_each_odds_is_the_one_of_a_new_run(df_matches, df_matches_goals, df_delay_score):
+    """The file deduces it from the run at 2.0. Here the strategies are really run again."""
+
+    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
+    df_odds = backtest.create_odds_sensitivity_dataset(runs)
+
+    assert df_odds["strategy"].unique().tolist() == list(runs)
+    assert df_odds["break_even_win_rate"].tolist() == pytest.approx((1 / df_odds["odds"]).tolist())
+
+    gains = df_odds.set_index(["strategy", "odds"])["final_gain"]
+    matches = df_matches.rename(columns={"id": "match_id"})
+    for odds in [1.7, 1.75, 1.8, 1.85, 1.9, 1.95, 2.0]:
+        for name, strategy, table in [
+            ("strategy_1", strategy_1, matches),
+            ("strategy_4", strategy_4, matches),
+            ("strategy_5_1", strategy_5, df_matches_goals),
+        ]:
+            df, _ = strategy(table, df_delay_score, odds=odds)
+            assert gains[name, odds] == pytest.approx(df["gain"].sum())
 
 
 @pytest.fixture

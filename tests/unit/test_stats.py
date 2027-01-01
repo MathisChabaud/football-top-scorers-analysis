@@ -1,10 +1,11 @@
-"""Wilson interval, against published values."""
+"""Wilson interval, against published values, and bootstrap, against a known law."""
 
 from math import isnan
 
+import numpy as np
 import pytest
 
-from src.core.stats import wilson_interval
+from src.core.stats import bootstrap_sums, wilson_interval
 
 
 # Newcombe (1998), "Two-sided confidence intervals for the single proportion", table I, method 3
@@ -45,3 +46,20 @@ def test_more_confidence_gives_a_wider_interval():
 
 def test_without_any_trial_nothing_is_known():
     assert all(isnan(bound) for bound in wilson_interval(0, 0))
+
+
+def test_bootstrapped_totals_are_spread_around_the_real_one():
+    """60 bets won and 40 lost: a total of 20, with a standard deviation of sqrt(100 x (1 - 0.2^2)) = 9.8."""
+
+    totals = bootstrap_sums(np.array([1] * 60 + [-1] * 40))
+
+    assert len(totals) == 10_000
+    assert totals.mean() == pytest.approx(20, abs=0.5)
+    assert totals.std() == pytest.approx(9.8, abs=0.3)
+
+
+def test_bootstrap_is_reproducible():
+    values = np.arange(10)
+
+    assert (bootstrap_sums(values) == bootstrap_sums(values)).all()
+    assert (bootstrap_sums(values) != bootstrap_sums(values, seed=1)).any()

@@ -3,7 +3,9 @@
 import pandas as pd
 import pytest
 
-from src.betting.kpis import compute_kpis, compute_kpis_for_ml_strat
+from src.betting.kpis import (
+    compute_kpis, compute_kpis_for_ml_strat, final_gain_at_odds, required_bankroll, risk_kpis, select_bets,
+)
 
 
 @pytest.fixture
@@ -74,3 +76,85 @@ def test_no_bet_gives_zeros_instead_of_a_division_by_zero(compute):
     kpis = compute(df_bets, pd.DataFrame({"daily_gain": [0]}))
 
     assert set(kpis.values()) == {0}
+
+
+@pytest.fixture
+def df_goal_rows():
+    """
+    A martingale at odds of 3.0, with one row per goal like strategies 2 and 5: two losses, a win
+    with two goals in match 103, a match without a bet, then a loss.
+    """
+
+    return pd.DataFrame([
+        (2, 101, 1, -1, 0),
+        (2, 102, 2, -2, 1),
+        (2, 103, 4, 4, 2),  # the bet won 8, shared between its two rows
+        (2, 103, 4, 4, 2),
+        (2, 104, 0, 0, 0),
+        (1, 103, 1, -1, 0),  # same match, another player: another bet, and it stays the last one
+    ], columns=["player_id", "match_id", "stake", "gain", "consecutive_losses"])
+
+
+def test_a_bet_won_with_two_goals_counts_once(df_goal_rows):
+    bets = select_bets(df_goal_rows)
+
+    assert bets["stake"].tolist() == [1, 2, 4, 1]
+    assert bets["gain"].tolist() == [-1, -2, 8, -1]
+
+
+def test_risk_kpis(df_goal_rows):
+    kpis = risk_kpis(df_goal_rows, odds=3.0)
+
+    assert kpis == pytest.approx({
+        "nb_bets": 4,
+        "prop_winning_bets": 1 / 4,
+        "break_even_odds": 4,
+        "final_gain": 4,
+        "max_consecutive_losses": 2,
+        "max_stake": 4,
+        "bankroll": 7,  # 1 and 2 lost, then a stake of 4
+        "return_on_bankroll": 4 / 7,
+        "fixed_stake_gain": -1,  # a win brings 2, three losses cost 3
+        # Out of 4 draws, 0 to 3 wins cover 95% of the cases: from -4 to 3 x 2 - 1
+        "fixed_stake_gain_low": -4,
+        "fixed_stake_gain_high": 5,
+        "fixed_stake_prob_no_gain": 0.738,  # at most one win out of 4: 0.75^4 + 4 x 0.25 x 0.75^3
+    }, abs=0.02)
+
+
+def test_getting_the_stakes_back_is_not_a_gain():
+    """One win and one loss at 2.0. Out of two draws: a total of -2, 0, 0 or 2."""
+
+    df = pd.DataFrame({
+        "player_id": 1, "match_id": [101, 102], "stake": 1, "gain": [1, -1], "consecutive_losses": 0,
+    })
+
+    assert risk_kpis(df)["fixed_stake_prob_no_gain"] == pytest.approx(3 / 4, abs=0.02)
+
+
+def test_earlier_gains_do_not_lower_the_bankroll():
+    """Five wins, then three losses in a row: 1 + 2 + 4 + 8 = 2^4 - 1, and not 5 less."""
+
+    bets = pd.DataFrame({"stake": [1, 1, 1, 1, 1, 1, 2, 4, 8], "gain": [1, 1, 1, 1, 1, -1, -2, -4, 8]})
+
+    assert required_bankroll(bets) == 15
+
+
+@pytest.mark.parametrize("odds, gain", [(3.0, 4), (2.0, 0), (1.5, -2)])
+def test_gain_of_the_same_bets_at_other_odds(df_goal_rows, odds, gain):
+    assert final_gain_at_odds(df_goal_rows, odds) == gain  # 4 won out of 8 staked
+
+
+def test_without_a_win_no_odds_are_enough(df_goal_rows):
+    kpis = risk_kpis(df_goal_rows[df_goal_rows["gain"] < 0])
+
+    assert (kpis["nb_bets"], kpis["prop_winning_bets"], kpis["fixed_stake_prob_no_gain"]) == (3, 0, 1)
+    assert pd.isna(kpis["break_even_odds"])
+
+
+def test_without_a_bet_the_risk_is_unknown(df_goal_rows):
+    kpis = risk_kpis(df_goal_rows[df_goal_rows["stake"] == 0])
+
+    assert (kpis["nb_bets"], kpis["final_gain"], kpis["fixed_stake_gain"]) == (0, 0, 0)
+    for name in ["prop_winning_bets", "break_even_odds", "bankroll", "return_on_bankroll"]:
+        assert pd.isna(kpis[name])

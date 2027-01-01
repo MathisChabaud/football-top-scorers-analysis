@@ -1,4 +1,8 @@
+import numpy as np
 import pandas as pd
+
+from src.core.config import ODDS, STAKE
+from src.core.stats import bootstrap_sums
 
 # Order of the columns of strategy_6_results.csv
 ML_KPIS = [
@@ -58,3 +62,83 @@ def compute_kpis_for_ml_strat(df: pd.DataFrame, df_days: pd.DataFrame) -> dict:
     kpis["strat_score"] = kpis["max_cumulative_gain"] * kpis["prop_winning_bets"] / loss_score
 
     return {name: kpis[name] for name in ML_KPIS}
+
+
+def select_bets(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    One row per bet, in the order of the bets, with its stake and its gain.
+
+    Strategies 2 and 5 have one row per goal: a bet won thanks to two goals is on two rows, each
+    with the whole stake and half of the gain.
+    """
+
+    bets = df[df["stake"] > 0].groupby(["player_id", "match_id"], sort=False)
+
+    return bets.agg(stake=("stake", "first"), gain=("gain", "sum"))
+
+
+def final_gain_at_odds(df: pd.DataFrame, odds: float) -> float:
+    """
+    Final gain of the same bets at other odds. No need to run the strategy again: neither the
+    bets nor the stakes depend on the odds.
+    """
+
+    bets = select_bets(df)
+    won_stakes = bets.loc[bets["gain"] > 0, "stake"].sum()
+
+    return odds * won_stakes - bets["stake"].sum()
+
+
+def required_bankroll(bets: pd.DataFrame) -> float:
+    """
+    Smallest capital that pays every stake, even for someone who starts at the worst moment.
+
+    The worst moment is when the cumulative gain is at its highest: the earlier gains are not
+    there to help, and the capital must cover all that is lost since, plus the next stake.
+    With one martingale for all the bets, n losses in a row cost 1 + 2 + 4 + ... and the next
+    stake is 2^n: the bankroll is 2^(n+1) - 1.
+    """
+
+    gain_before = bets["gain"].cumsum() - bets["gain"]
+    lost_since_the_top = gain_before.cummax() - gain_before
+
+    return (lost_since_the_top + bets["stake"]).max()
+
+
+def risk_kpis(df: pd.DataFrame, odds: float = ODDS) -> dict:
+    """
+    Price and capital of a strategy, to read next to its gain.
+    odds: those the strategy was run with.
+
+    - break_even_odds: 1 / win rate. Below, each bet loses money on average, whatever the stakes.
+    - bankroll and return_on_bankroll: see required_bankroll. Unlike the roi, which divides by the
+      sum of the stakes, they compare a martingale and a fixed stake with the same capital.
+    - fixed_stake_*: what the same bets give with a fixed stake, its 95% interval, and the
+      probability of no gain. At odds of 2.0, a martingale without limit wins about one stake per
+      winning bet, even if the bets are badly chosen: its own gain does not tell if they are good.
+    """
+
+    bets = select_bets(df)
+    is_won = bets["gain"] > 0
+    nb_bets, nb_wins = len(bets), is_won.sum()
+    final_gain = bets["gain"].sum()
+    bankroll = required_bankroll(bets)
+
+    fixed_stake_gains = np.where(is_won, odds - 1, -1) * STAKE
+    possible_gains = bootstrap_sums(fixed_stake_gains)
+    gain_low, gain_high = np.percentile(possible_gains, [2.5, 97.5])
+
+    return {
+        "nb_bets": nb_bets,
+        "prop_winning_bets": nb_wins / nb_bets if nb_bets > 0 else np.nan,
+        "break_even_odds": nb_bets / nb_wins if nb_wins > 0 else np.nan,
+        "final_gain": final_gain,
+        "max_consecutive_losses": df["consecutive_losses"].max(),
+        "max_stake": df["stake"].max(),
+        "bankroll": bankroll,
+        "return_on_bankroll": final_gain / bankroll,
+        "fixed_stake_gain": fixed_stake_gains.sum(),
+        "fixed_stake_gain_low": gain_low,
+        "fixed_stake_gain_high": gain_high,
+        "fixed_stake_prob_no_gain": (possible_gains <= 0).mean(),
+    }

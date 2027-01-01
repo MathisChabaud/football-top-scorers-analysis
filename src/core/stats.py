@@ -1,7 +1,11 @@
-"""How far a measured rate can be from the true one."""
+"""How far a measured rate, or a measured total, can be from the true one."""
 
 from math import nan, sqrt
 from statistics import NormalDist
+
+import numpy as np
+
+from src.core.config import RANDOM_STATE
 
 
 def wilson_interval(successes: int, trials: int, confidence: float = 0.95) -> tuple[float, float]:
@@ -27,3 +31,19 @@ def wilson_interval(successes: int, trials: int, confidence: float = 0.95) -> tu
 
     # At a rate of 0 or 1 the bound is exactly 0 or 1, but rounding can push it just outside
     return max(0.0, center - half_width), min(1.0, center + half_width)
+
+
+def bootstrap_sums(values: np.ndarray, nb_draws: int = 10_000, seed: int = RANDOM_STATE) -> np.ndarray:
+    """
+    Totals that the same values could have given with other luck, such as the gain of a list of
+    bets. Each draw takes as many values as there are, at random and with replacement (some come
+    several times, others never), and adds them up.
+
+    Returns the nb_draws totals: their spread shows how much the real one owes to chance.
+    The values are assumed independent.
+    """
+
+    rng = np.random.default_rng(seed)
+    draws = rng.choice(values, size=(nb_draws, len(values)))
+
+    return draws.sum(axis=1)

@@ -70,6 +70,8 @@ CLEAN_FEATURES_FILE = "clean_features_dataset.csv"
 STRATEGY_1_5_FILE = "strategy_1_5_results.csv"
 STRATEGY_6_FILE = "strategy_6_results.csv"
 BASELINES_FILE = "baselines.csv"
+STRATEGY_RISK_FILE = "strategy_risk.csv"
+ODDS_SENSITIVITY_FILE = "odds_sensitivity.csv"
 
 # JSON files, without extension: save_dict_json and load_dict_json add it.
 # The first three are in data/dictionaries/, the last three in results/
@@ -96,7 +98,12 @@ MIN_PER_GOAL_FALLBACK = 300 # minutes per goal (or per xG) of a player with none
 # BETTING
 # =========================
 
+# Fair odds of an event with one chance in two, without any bookmaker margin: an assumption, not
+# data. The project has no source of real odds
 ODDS = 2.0
+
+# Odds at which odds_sensitivity.csv gives the gain of each strategy
+ODDS_GRID = [1.70, 1.75, 1.80, 1.85, 1.90, 1.95, 2.00]
 
 STAKE = 1
 
