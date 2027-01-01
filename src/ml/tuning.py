@@ -1,18 +1,21 @@
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold, GridSearchCV
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import fbeta_score, make_scorer
 from src.ml.models import get_model
-from src.core.config import BETA, RANDOM_STATE
+from src.core.config import BETA
 
 
 def run_search(pipeline, params, X, y):
     """
     Run GridSearchCV for a given pipeline and parameter grid.
+    The rows of X and y must be sorted by date.
     """
     
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    # Each fold is validated on the matches that follow those it is trained on, as in real use.
+    # The training part grows from one fold to the next
+    cv = TimeSeriesSplit(n_splits=5)
     scoring = {
         'accuracy': 'accuracy',
         'precision': 'precision',
@@ -40,6 +43,7 @@ def find_best_parameters(X_train, y_train):
     """
     Find the best parameters for each model using GridSearchCV and return the results in a DataFrame,
     along with the best parameters as {model_name: params}.
+    The rows of X_train and y_train must be sorted by date.
     """
 
     pipelines = {

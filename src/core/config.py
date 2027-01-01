@@ -86,7 +86,7 @@ PROVENANCE_JSON = "provenance"
 # ML
 # =========================
 
-RANDOM_STATE = 42 # seed of the train/test split, the cross-validation folds and the tree models
+RANDOM_STATE = 42 # seed of the tree models, and of the folds and the bootstrap of the strategy results
 
 ID_COLUMNS = ["match_id", "date", "player_id"] # which match of which player: never given to a model
 

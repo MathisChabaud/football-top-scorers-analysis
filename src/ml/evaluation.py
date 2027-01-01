@@ -1,10 +1,11 @@
 import numpy as np
 from sklearn.metrics import accuracy_score, fbeta_score, precision_score, recall_score
-from src.ml.split import classic_train_test_split, filter_players_by_reliability
+from src.ml.split import split_evaluation_window
 from src.ml.tuning import find_best_parameters
 from src.ml.models import train_and_predict
 from src.core.config import BETA, ID_COLUMNS
 from src.core.logger import get_logger
+from src.core.stats import wilson_interval
 
 logger = get_logger(__name__)
 
@@ -12,6 +13,8 @@ logger = get_logger(__name__)
 def evaluate_predictions(y_test, y_pred):
     """
     Evaluate the predictions using accuracy, precision, recall, and F-beta score.
+    The first three are proportions: each one comes with its 95% interval. The F-beta score is not
+    a proportion, so it has none.
     """
 
     acc = accuracy_score(y_test, y_pred)
@@ -19,7 +22,21 @@ def evaluate_predictions(y_test, y_pred):
     rec = recall_score(y_test, y_pred)
     fbeta = fbeta_score(y_test, y_pred, beta=BETA)
 
-    return {"accuracy": acc, "precision": prec, "recall": rec, "fbeta": fbeta}
+    nb_right = (y_test == y_pred).sum()
+    nb_goals_predicted = (y_pred == 1).sum()
+    nb_goals = (y_test == 1).sum()
+    nb_goals_found = ((y_test == 1) & (y_pred == 1)).sum()
+
+    acc_low, acc_high = wilson_interval(nb_right, len(y_test))
+    prec_low, prec_high = wilson_interval(nb_goals_found, nb_goals_predicted)
+    rec_low, rec_high = wilson_interval(nb_goals_found, nb_goals)
+
+    return {
+        "accuracy": acc, "accuracy_low": acc_low, "accuracy_high": acc_high,
+        "precision": prec, "precision_low": prec_low, "precision_high": prec_high,
+        "recall": rec, "recall_low": rec_low, "recall_high": rec_high,
+        "fbeta": fbeta,
+    }
 
 
 def find_best_threshold(y_true, y_proba):
@@ -46,11 +63,10 @@ def models_evaluation(df_features, params=None):
     params: dict, {model_name: hyperparameters}. If None, run the grid search on the training set (about 2 min).
     """
     
-    # Filter players based on reliability
-    df = filter_players_by_reliability(df_features).drop(columns=ID_COLUMNS)
-
-    # Split the data by classic train-test split
-    X_train, X_test, y_train, y_test = classic_train_test_split(df)
+    # Matches of the reliable players, cut at TEST_START: the same window as strategy 6
+    X_train, X_test, y_train, y_test = split_evaluation_window(df_features)
+    X_train = X_train.drop(columns=ID_COLUMNS)
+    X_test = X_test.drop(columns=ID_COLUMNS)
 
     # Compute the best parameters on the training set for each model, unless they are given
     if params is None:

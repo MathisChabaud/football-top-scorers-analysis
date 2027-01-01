@@ -208,9 +208,9 @@ python3 -m scripts.evaluate_models
 
 This script:
 1. **Loads and filters data** - Loads processed match data with engineered features, keeping only players with `reliability_score ≥ REL_THR`.
-2. **Splits data** - Performs random train/test split.
-3. **Tunes hyperparameters** - Finds optimal parameters for Logistic Regression, Random Forest, and XGBoost. Optimization uses F-beta score with 5-fold cross-validation on the training set only.
-4. **Trains & evaluates models** - Trains each model with its optimal parameters and evaluates performance.
+2. **Splits data** - Trains on the matches played before `TEST_START`, and evaluates on the later ones, like strategy 6.
+3. **Tunes hyperparameters** - Finds optimal parameters for Logistic Regression, Random Forest, and XGBoost. Optimization uses F-beta score on the training set only, with 5 chronological folds: each one is validated on the matches that follow those it is trained on.
+4. **Trains & evaluates models** - Trains each model with its optimal parameters and evaluates performance. Accuracy, precision and recall have a 95% confidence interval (Wilson).
 5. **Optimizes threshold** - Finds the optimal probability threshold for `y_pred` and computes corresponding metrics.
 6. **Saves results** - Exports the optimal parameters to `results/best_ml_params.json` and all evaluation metrics to `results/model_evaluation_results.json`.
 

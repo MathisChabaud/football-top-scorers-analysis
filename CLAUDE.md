@@ -60,7 +60,7 @@ Two concepts carry the whole project:
 
 ## ML layer
 
-`src/ml/` is split by concern: `split.py` (the `REL_THR` filter, random stratified vs. chronological `train_test_split_by_date`, and `split_evaluation_window`, the window strategy 6 shares with the baselines), `tuning.py` (`GridSearchCV`, 5-fold stratified, refit on F-beta), `models.py` (factory + `train_and_predict`), `evaluation.py` (metrics + threshold search), `baselines.py` (majority class, scoring rate per player, out-of-fold predictions on players seen or never seen in training). Nothing in it reads or writes a file: `src/pipeline/` does.
+`src/ml/` is split by concern: `split.py` (the `REL_THR` filter, `train_test_split_by_date`, and `split_evaluation_window`, the only train/test window, shared by `evaluate_models`, strategy 6 and the baselines), `tuning.py` (`GridSearchCV`, 5 chronological folds, refit on F-beta: the training rows must stay sorted by date), `models.py` (factory + `train_and_predict`), `evaluation.py` (metrics with their Wilson interval, threshold search), `baselines.py` (majority class, scoring rate per player, out-of-fold predictions on players seen or never seen in training). Nothing in it reads or writes a file: `src/pipeline/` does.
 
 - `train_and_predict` takes its hyperparameters as an argument. `scripts.predict` and strategy 6 get them from `results/best_ml_params.json` through `load_best_params`, which raises if the file or the model is missing. It cannot detect stale params: after changing features or grids, re-run `scripts.evaluate_models`, then `scripts.evaluate_strategies`. `pytest tests/regression` catches a forgotten re-run after a feature change, not after a grid change.
 - `config.BETA = 0.4` makes F-beta favour precision over recall — deliberate: a false positive costs a real stake.
@@ -82,9 +82,9 @@ Two concepts carry the whole project:
 
 ## Answered — do not re-derive (put new open questions here)
 
-- `scripts.evaluate_models` uses the random stratified split, not `train_test_split_by_date`.
+- One protocol since C2 (2027-01-01): `evaluate_models`, strategy 6 and the `test_period` of `baselines.csv` are all cut at `TEST_START`, and the grid search only sees the matches before it. So one set of hyperparameters is enough. Only the `5_folds` rows of `baselines.csv` ignore the dates, on purpose.
 - `date` is a plain string everywhere (no `pd.to_datetime` in the repo), so `train_test_split_by_date` sorts text lexicographically. With the ISO format in use, that matches true chronological order.
-- Random seeds are centralised since A5: `config.RANDOM_STATE` (42) is used by `models.py`, `tuning.py` and `split.py` (signature default). `LogisticRegression` gets none — harmless, `lbfgs` is deterministic.
+- Random seeds are centralised since A5: `config.RANDOM_STATE` (42) is used by `models.py`, `baselines.py` (folds) and `stats.py` (bootstrap). `LogisticRegression` gets none — harmless, `lbfgs` is deterministic.
 - **A full run is bit-for-bit reproducible on this machine**, despite `n_jobs=-1` in `GridSearchCV` and `XGBClassifier`: measured in chantier A0 (2026-12-15), two successive runs of `rebuild_processed`, `evaluate_strategies`, `evaluate_models`, `evaluate_strategies` gave byte-identical `data/processed/`, `results/` and `best_ml_params.json`. Two runs on one machine (8 cores): not a cross-machine guarantee. `tests/regression/` checks all of it except the grid search.
 - `clean_features_dataset.csv` has a single producer, `rebuild_clean_features`, and three readers: `evaluate_models`, `evaluate_strategies` and `predict`. Until C2, `evaluate_strategies` computed it a second time in memory; reading the file instead gives the same results byte for byte (2027-01-01).
 
