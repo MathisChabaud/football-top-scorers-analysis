@@ -4,23 +4,34 @@ import pandas as pd
 
 from src.betting.backtest import STRATEGY_6_MODELS, create_results_dataset, create_results_dataset_for_ml_strat
 from src.core.config import (
-    PROCESSED_DATA_DIR, RAW_DATA_DIR, RESULTS_DIR,
+    DICTS_DIR, PROCESSED_DATA_DIR, RAW_DATA_DIR, RESULTS_DIR,
     MATCHES_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE,
-    TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
+    BEST_PARAMS_JSON, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
 )
 from src.core.io import load_best_params, load_dict_json
+from src.pipeline.provenance import save_run, start_run
 from src.processing.features import create_features_dataset, prepare_data_for_ml
 
 
 def evaluate_strategies(processed_dir: Path = PROCESSED_DATA_DIR, results_dir: Path = RESULTS_DIR) -> None:
     """
     Backtest strategies 1 to 6 on the datasets of processed_dir.
-    Writes strategy_1_5_results.csv and strategy_6_results.csv to results_dir. The tuned
-    hyperparameters always come from RESULTS_DIR.
+    Writes strategy_1_5_results.csv and strategy_6_results.csv to results_dir, and their
+    provenance. The tuned hyperparameters always come from RESULTS_DIR.
     """
 
     # Loaded first, to fail before any backtest if they are missing
     best_params = load_best_params(list(STRATEGY_6_MODELS))
+
+    # The hyperparameters, and every file read below
+    run = start_run([
+        RESULTS_DIR / f"{BEST_PARAMS_JSON}.json",
+        RAW_DATA_DIR / MATCHES_FILE,
+        processed_dir / MATCHES_GOALS_FILE,
+        processed_dir / DELAY_SCORE_FILE,
+        DICTS_DIR / f"{TEAM_ID_MAPPING_JSON}.json",
+        DICTS_DIR / f"{TEAM_METRICS_JSON}.json",
+    ])
 
     df_matches = pd.read_csv(f"{RAW_DATA_DIR}/{MATCHES_FILE}")
     df_matches_goals = pd.read_csv(f"{processed_dir}/{MATCHES_GOALS_FILE}")
@@ -37,3 +48,6 @@ def evaluate_strategies(processed_dir: Path = PROCESSED_DATA_DIR, results_dir: P
 
     df_results_ml = create_results_dataset_for_ml_strat(df_features_with_ids, best_params)
     df_results_ml.to_csv(f"{results_dir}/{STRATEGY_6_FILE}", index=False)
+
+    outputs = [results_dir / STRATEGY_1_5_FILE, results_dir / STRATEGY_6_FILE]
+    save_run("evaluate_strategies", run, outputs, results_dir)

@@ -71,12 +71,13 @@ STRATEGY_1_5_FILE = "strategy_1_5_results.csv"
 STRATEGY_6_FILE = "strategy_6_results.csv"
 
 # JSON files, without extension: save_dict_json and load_dict_json add it.
-# The first three are in data/dictionaries/, the last two in results/
+# The first three are in data/dictionaries/, the last three in results/
 MATCH_LEAGUE_MAP_JSON = "match_league_map"
 TEAM_ID_MAPPING_JSON = "team_id_mapping"
 TEAM_METRICS_JSON = "all_team_metrics_before_match"
 BEST_PARAMS_JSON = "best_ml_params"
 MODEL_RESULTS_JSON = "model_evaluation_results"
+PROVENANCE_JSON = "provenance"
 
 # =========================
 # ML
