@@ -1,8 +1,9 @@
 """
 The published results must not move unless a commit says so, and must never be out of date.
 
-Same rule and same limits as test_offline_artifacts.py. Every strategy is run again with the
-published configurations, on datasets rebuilt from data/raw/ in a temporary folder.
+Same rule and same limits as test_offline_artifacts.py. Every strategy and every baseline is
+run again with the published configurations, on datasets rebuilt from data/raw/ in a
+temporary folder.
 
 The other tests read the files of results/ themselves, and the provenance.json written with
 them. When one fails, run again the evaluation it names, then commit results/. If both must
@@ -16,17 +17,23 @@ from pathlib import Path
 
 import pytest
 
-from src.core.config import MODEL_RESULTS_JSON, PROJECT_ROOT, PROVENANCE_JSON, RESULTS_DIR, STRATEGY_1_5_FILE, STRATEGY_6_FILE
+from src.core.config import (
+    MODEL_RESULTS_JSON, PROJECT_ROOT, PROVENANCE_JSON, RESULTS_DIR,
+    BASELINES_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE,
+)
 from src.core.io import load_dict_json
 from src.pipeline.evaluate_strategies import evaluate_strategies
 from src.pipeline.provenance import fingerprints
 
 pytestmark = pytest.mark.slow
 
+# Written by evaluate_strategies
+STRATEGY_FILES = [STRATEGY_1_5_FILE, STRATEGY_6_FILE, BASELINES_FILE]
+
 
 @pytest.fixture(scope="module")
 def results_dir(rebuilt_dir, tmp_path_factory):
-    """Run the backtests once for both files. results/ is not written: only the tuned parameters are read there."""
+    """Run the backtests once for all the files. results/ is not written: only the tuned parameters are read there."""
 
     results_dir = tmp_path_factory.mktemp("results")
     evaluate_strategies(processed_dir=rebuilt_dir, results_dir=results_dir)
@@ -39,12 +46,12 @@ def provenance():
     return load_dict_json(PROVENANCE_JSON, directory=RESULTS_DIR)
 
 
-@pytest.mark.parametrize("name", [STRATEGY_1_5_FILE, STRATEGY_6_FILE])
+@pytest.mark.parametrize("name", STRATEGY_FILES)
 def test_strategy_results(results_dir, check_fingerprint, name):
     check_fingerprint(results_dir / name, f"results/{name}")
 
 
-@pytest.mark.parametrize("name", [STRATEGY_1_5_FILE, STRATEGY_6_FILE, f"{MODEL_RESULTS_JSON}.json"])
+@pytest.mark.parametrize("name", [*STRATEGY_FILES, f"{MODEL_RESULTS_JSON}.json"])
 def test_published_file_is_up_to_date(check_fingerprint, name):
     """The test above recomputes the file. This one reads the file that was committed."""
 
