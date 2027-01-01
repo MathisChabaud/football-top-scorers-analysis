@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import OneHotEncoder
-from src.core.config import LEAGUES, MIN_PER_GOAL_FALLBACK
+from src.core.config import ID_COLUMNS, LEAGUES, MIN_PER_GOAL_FALLBACK
 
 # One-hot columns of the league, in the order of LEAGUES
 LEAGUE_COLUMNS = [f"league_{league}" for league in LEAGUES]
@@ -200,6 +200,6 @@ def prepare_data_for_ml(features_data, skip_ids=True):
     df = add_ratio_features(df)
 
     if skip_ids:
-        df = df.drop(columns=['match_id', 'date', 'player_id'])
+        df = df.drop(columns=ID_COLUMNS)
 
     return df

@@ -6,7 +6,7 @@ chronological because they are written YYYY-MM-DD.
 import pandas as pd
 
 from src.core.config import MATCHES_FILE, RAW_DATA_DIR
-from src.ml.split import train_test_split_by_date
+from src.ml.split import split_evaluation_window, train_test_split_by_date
 
 
 def test_test_set_comes_after_the_training_set():
@@ -28,6 +28,20 @@ def test_test_set_comes_after_the_training_set():
     assert "scored" not in X_train.columns and "scored" not in X_test.columns
     assert y_train.equals(df.loc[X_train.index, "scored"])
     assert y_test.equals(df.loc[X_test.index, "scored"])
+
+
+def test_window_is_the_last_matches_of_the_reliable_players():
+    df_features = pd.DataFrame({
+        "date": [f"2024-08-{day:02d}" for day in range(1, 11)],
+        "reliability_score": [0.9, 0.5] * 5,  # the second player is not reliable
+        "scored": [1, 0] * 5,
+    })
+
+    X_train, X_test, y_train, y_test = split_evaluation_window(df_features)
+
+    assert X_train["date"].tolist() == ["2024-08-01", "2024-08-03", "2024-08-05", "2024-08-07"]
+    assert X_test["date"].tolist() == ["2024-08-09"]
+    assert y_train.tolist() == [1, 1, 1, 1] and y_test.tolist() == [1]
 
 
 def test_dates_of_the_raw_matches_are_iso():

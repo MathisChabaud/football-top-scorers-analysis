@@ -10,7 +10,7 @@ import pytest
 
 from src.betting import strategies
 from src.betting.strategies import (
-    select_bets_on_delay, split_strategy_6_window,
+    select_bets_on_delay,
     strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6,
 )
 
@@ -69,20 +69,6 @@ def test_two_goals_in_a_match_win_a_single_bet(strategy, stakes, gains):
     assert df["stake"].tolist() == stakes
     assert df["gain"].tolist() == gains
     assert df_days["daily_cumulative_gain"].tolist() == [-1, sum(gains)]
-
-
-def test_window_of_strategy_6_is_the_last_matches_of_the_reliable_players():
-    df_features = pd.DataFrame({
-        "date": [f"2024-08-{day:02d}" for day in range(1, 11)],
-        "reliability_score": [0.9, 0.5] * 5,  # the second player is not reliable
-        "scored": [1, 0] * 5,
-    })
-
-    X_train, X_test, y_train, y_test = split_strategy_6_window(df_features)
-
-    assert X_train["date"].tolist() == ["2024-08-01", "2024-08-03", "2024-08-05", "2024-08-07"]
-    assert X_test["date"].tolist() == ["2024-08-09"]
-    assert y_train.tolist() == [1, 1, 1, 1] and y_test.tolist() == [1]
 
 
 def test_strategy_6_bets_on_the_starters_chosen_by_the_model(monkeypatch):

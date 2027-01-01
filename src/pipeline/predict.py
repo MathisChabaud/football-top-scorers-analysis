@@ -6,8 +6,8 @@ from src.core.config import (
 )
 from src.core.io import load_best_params, load_dict_json
 from src.core.logger import get_logger
-from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
+from src.ml.split import filter_players_by_reliability
 from src.processing.inference import load_new_data, prepare_new_data_for_prediction
 from src.scraping.understat import get_team_matches
 

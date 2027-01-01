@@ -1,9 +1,9 @@
 import numpy as np
 from sklearn.metrics import accuracy_score, fbeta_score, precision_score, recall_score
-from src.ml.split import classic_train_test_split
+from src.ml.split import classic_train_test_split, filter_players_by_reliability
 from src.ml.tuning import find_best_parameters
 from src.ml.models import train_and_predict
-from src.core.config import BETA, REL_THR
+from src.core.config import BETA
 from src.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -36,16 +36,6 @@ def find_best_threshold(y_true, y_proba):
     metrics = evaluate_predictions(y_true, y_pred_optimal)
 
     return best_threshold, metrics
-
-
-def filter_players_by_reliability(df_features):
-    """
-    Filter players based on their reliability score.
-    """
-
-    df_filtered = df_features[df_features['reliability_score'] >= REL_THR].reset_index(drop=True)
-
-    return df_filtered
 
 
 def models_evaluation(df_features, params=None):

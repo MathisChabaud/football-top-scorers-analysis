@@ -3,14 +3,12 @@ import pandas as pd
 
 from src.betting.engine import run_martingale
 from src.betting.kpis import compute_kpis, compute_kpis_for_ml_strat, final_gain_at_odds, risk_kpis
-from src.betting.strategies import (
-    split_strategy_6_window, strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6,
-)
-from src.core.config import ODDS_GRID
+from src.betting.strategies import strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6
+from src.core.config import ID_COLUMNS, ODDS_GRID
 from src.core.stats import wilson_interval
 from src.ml.baselines import predict_majority_class, predict_out_of_fold, predict_player_rate
-from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
+from src.ml.split import filter_players_by_reliability, split_evaluation_window
 
 # What strategy_1_5_results.csv compares, line by line: (strategy, table it reads, parameters to try).
 # A line with parameters is named after its rank, such as strategy_5_3: add new parameters at the
@@ -46,9 +44,6 @@ STRATEGY_6_CONFIGS = [{"model_name": "logistic_regression", "threshold": 0}] + [
 # Probability from which a rule of baselines.csv predicts a goal: the break-even point of a bet
 # at odds of 2.0. Only one on purpose: the best of several would be chosen on the test set.
 BASELINES_THRESHOLD = 0.5
-
-# Needed to build the predictions, but never given to a model
-ID_COLUMNS = ["match_id", "date", "player_id"]
 
 # Strategies that were run: {name of the line in results/: (its bets, its gains by day)}
 StrategyRuns = dict[str, tuple[pd.DataFrame, pd.DataFrame]]
@@ -183,7 +178,7 @@ def create_baselines_dataset(df_features_with_ids: pd.DataFrame, best_params: di
     best_params: dict, {model name: hyperparameters}, with every model of STRATEGY_6_MODELS.
     """
 
-    X_train, X_test, y_train, y_test = split_strategy_6_window(df_features_with_ids)
+    X_train, X_test, y_train, y_test = split_evaluation_window(df_features_with_ids)
 
     predictions = {
         "all_starters": X_test["starting"],

@@ -88,6 +88,8 @@ PROVENANCE_JSON = "provenance"
 
 RANDOM_STATE = 42 # seed of the train/test split, the cross-validation folds and the tree models
 
+ID_COLUMNS = ["match_id", "date", "player_id"] # which match of which player: never given to a model
+
 BETA = 0.4 # weight for the F-beta score
 
 REL_THR = 0.73 # reliability score threshold (selecting only the most reliable players)
