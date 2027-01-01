@@ -7,13 +7,12 @@ from src.betting.backtest import (
     create_results_dataset_for_ml_strat, create_risk_dataset, run_strategies_1_5, run_strategy_6,
 )
 from src.core.config import (
-    DICTS_DIR, PROCESSED_DATA_DIR, RAW_DATA_DIR, RESULTS_DIR,
-    MATCHES_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE, BASELINES_FILE,
-    STRATEGY_RISK_FILE, ODDS_SENSITIVITY_FILE, BEST_PARAMS_JSON, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
+    PROCESSED_DATA_DIR, RAW_DATA_DIR, RESULTS_DIR,
+    MATCHES_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, CLEAN_FEATURES_FILE, STRATEGY_1_5_FILE, STRATEGY_6_FILE,
+    BASELINES_FILE, STRATEGY_RISK_FILE, ODDS_SENSITIVITY_FILE, BEST_PARAMS_JSON,
 )
-from src.core.io import load_best_params, load_dict_json
+from src.core.io import load_best_params
 from src.pipeline.provenance import save_run, start_run
-from src.processing.features import create_features_dataset, prepare_data_for_ml
 
 
 def evaluate_strategies(processed_dir: Path = PROCESSED_DATA_DIR, results_dir: Path = RESULTS_DIR) -> None:
@@ -34,23 +33,17 @@ def evaluate_strategies(processed_dir: Path = PROCESSED_DATA_DIR, results_dir: P
         RAW_DATA_DIR / MATCHES_FILE,
         processed_dir / MATCHES_GOALS_FILE,
         processed_dir / DELAY_SCORE_FILE,
-        DICTS_DIR / f"{TEAM_ID_MAPPING_JSON}.json",
-        DICTS_DIR / f"{TEAM_METRICS_JSON}.json",
+        processed_dir / CLEAN_FEATURES_FILE,
     ])
 
     df_matches = pd.read_csv(f"{RAW_DATA_DIR}/{MATCHES_FILE}")
     df_matches_goals = pd.read_csv(f"{processed_dir}/{MATCHES_GOALS_FILE}")
     df_delay_score = pd.read_csv(f"{processed_dir}/{DELAY_SCORE_FILE}")
-    team_mapping = load_dict_json(TEAM_ID_MAPPING_JSON)
-    team_metrics = load_dict_json(TEAM_METRICS_JSON)
+    df_features_with_ids = pd.read_csv(f"{processed_dir}/{CLEAN_FEATURES_FILE}")
 
     runs = run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
     df_results = create_results_dataset(runs)
     df_results.to_csv(f"{results_dir}/{STRATEGY_1_5_FILE}", index=False)
-
-    # clean_features_dataset.csv has no ids, and strategy 6 needs the match dates
-    df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
-    df_features_with_ids = prepare_data_for_ml(df_features, skip_ids=False)
 
     runs_ml = run_strategy_6(df_features_with_ids, best_params)
     df_results_ml = create_results_dataset_for_ml_strat(runs_ml)

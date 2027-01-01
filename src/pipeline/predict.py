@@ -1,7 +1,7 @@
 import pandas as pd
 
 from src.core.config import (
-    PROCESSED_DATA_DIR,
+    ID_COLUMNS, PROCESSED_DATA_DIR,
     CLEAN_FEATURES_FILE, MATCHES_GOALS_FILE, DELAY_SCORE_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
 )
 from src.core.io import load_best_params, load_dict_json
@@ -27,7 +27,7 @@ def predict_next_match(player_id, model_name, starting):
 
     df_features = pd.read_csv(f"{PROCESSED_DATA_DIR}/{CLEAN_FEATURES_FILE}")
     df_train = filter_players_by_reliability(df_features)
-    X_train, y_train = df_train.drop(columns=["scored"]), df_train["scored"]
+    X_train, y_train = df_train.drop(columns=[*ID_COLUMNS, "scored"]), df_train["scored"]
 
     df_matches_goals = pd.read_csv(f"{PROCESSED_DATA_DIR}/{MATCHES_GOALS_FILE}")
     df_delay_score = pd.read_csv(f"{PROCESSED_DATA_DIR}/{DELAY_SCORE_FILE}")

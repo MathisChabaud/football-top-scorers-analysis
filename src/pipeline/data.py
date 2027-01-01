@@ -83,7 +83,8 @@ def rebuild_delay_score(out_dir):
 
 def rebuild_clean_features(out_dir):
     """
-    Build clean_features_dataset.csv, the ML-ready dataset.
+    Build clean_features_dataset.csv: one row per match of a player, with the features, the
+    target and the ids. The ids (ID_COLUMNS) must be dropped before training a model.
     """
 
     df_matches_goals = pd.read_csv(f"{out_dir}/{MATCHES_GOALS_FILE}")
@@ -92,7 +93,7 @@ def rebuild_clean_features(out_dir):
     team_metrics = load_dict_json(TEAM_METRICS_JSON)
 
     df_features = create_features_dataset(df_matches_goals, df_delay_score, team_mapping, team_metrics)
-    df_clean_features = prepare_data_for_ml(df_features, skip_ids=True)
+    df_clean_features = prepare_data_for_ml(df_features, skip_ids=False)
     df_clean_features.to_csv(f"{out_dir}/{CLEAN_FEATURES_FILE}", index=False)
 
 

@@ -8,6 +8,10 @@ that Understat still returns the columns copied in TEAM_MATCHES.
 import pandas as pd
 import pytest
 
+from src.core.config import (
+    CLEAN_FEATURES_FILE, DELAY_SCORE_FILE, ID_COLUMNS, MATCHES_GOALS_FILE, TEAM_ID_MAPPING_JSON, TEAM_METRICS_JSON,
+)
+from src.pipeline import predict
 from src.processing.features import create_features_dataset, prepare_data_for_ml
 from src.processing.inference import load_new_data, prepare_new_data_for_prediction
 
@@ -130,6 +134,34 @@ def test_prepared_row_has_the_training_columns(known_data):
     training = prepare_data_for_ml(create_features_dataset(**known_data)).drop(columns="scored")
 
     assert prepare_new_data_for_prediction(new_data).columns.tolist() == training.columns.tolist()
+
+
+def test_the_model_trains_on_the_columns_of_the_new_row(known_data, monkeypatch, tmp_path):
+    """predict_next_match, on files written like those of data/processed/. Only the model is replaced."""
+
+    training = prepare_data_for_ml(create_features_dataset(**known_data), skip_ids=False)
+    assert set(ID_COLUMNS) < set(training)  # the file has the ids: they must not reach the model
+    training.to_csv(tmp_path / CLEAN_FEATURES_FILE, index=False)
+    known_data["df_matches_goals"].to_csv(tmp_path / MATCHES_GOALS_FILE, index=False)
+    known_data["df_delay_score"].to_csv(tmp_path / DELAY_SCORE_FILE, index=False)
+    dictionaries = {TEAM_ID_MAPPING_JSON: known_data["team_mapping"], TEAM_METRICS_JSON: known_data["team_metrics"]}
+    columns = []
+
+    def fake_train_and_predict(X_train, y_train, new_X, model_name, params):
+        columns.extend([X_train.columns.tolist(), new_X.columns.tolist()])
+        return [1], [0.6]
+
+    monkeypatch.setattr(predict, "PROCESSED_DATA_DIR", tmp_path)
+    monkeypatch.setattr(predict, "load_dict_json", dictionaries.get)
+    monkeypatch.setattr(predict, "load_best_params", lambda model_names: {name: {} for name in model_names})
+    monkeypatch.setattr(predict, "get_team_matches", fake_team_matches)
+    monkeypatch.setattr(predict, "train_and_predict", fake_train_and_predict)
+
+    predict.predict_next_match(1, "xgboost", starting=True)
+
+    of_training, of_new_row = columns
+    assert of_training == of_new_row
+    assert not set(ID_COLUMNS) & set(of_training)
 
 
 @pytest.mark.parametrize("matches", [

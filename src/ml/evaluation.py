@@ -3,7 +3,7 @@ from sklearn.metrics import accuracy_score, fbeta_score, precision_score, recall
 from src.ml.split import classic_train_test_split, filter_players_by_reliability
 from src.ml.tuning import find_best_parameters
 from src.ml.models import train_and_predict
-from src.core.config import BETA
+from src.core.config import BETA, ID_COLUMNS
 from src.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -40,14 +40,14 @@ def find_best_threshold(y_true, y_proba):
 
 def models_evaluation(df_features, params=None):
     """
-    Evaluate the performance of different models on the given features.
+    Evaluate the performance of different models on the given features (ids included, they are dropped here).
     Return (results, best_params) and write nothing.
 
     params: dict, {model_name: hyperparameters}. If None, run the grid search on the training set (about 2 min).
     """
     
     # Filter players based on reliability
-    df = filter_players_by_reliability(df_features)
+    df = filter_players_by_reliability(df_features).drop(columns=ID_COLUMNS)
 
     # Split the data by classic train-test split
     X_train, X_test, y_train, y_test = classic_train_test_split(df)
