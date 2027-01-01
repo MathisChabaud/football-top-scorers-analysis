@@ -2,12 +2,15 @@ import pandas as pd
 from src.core.config import REL_THR, TEST_START
 
 
-def filter_players_by_reliability(df_features):
+def filter_players_by_reliability(df):
     """
-    Filter players based on their reliability score.
+    Keep the rows of the players whose reliability score reaches REL_THR. The models and the betting
+    strategies both call it: the threshold is applied nowhere else.
+
+    df must have the column reliability_score. A player without a score (NaN) is removed.
     """
 
-    df_filtered = df_features[df_features['reliability_score'] >= REL_THR].reset_index(drop=True)
+    df_filtered = df[df['reliability_score'] >= REL_THR].reset_index(drop=True)
 
     return df_filtered
 

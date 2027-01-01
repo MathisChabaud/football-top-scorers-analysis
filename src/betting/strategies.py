@@ -1,20 +1,8 @@
 import pandas as pd
 from src.betting.engine import aggregate_daily, run_martingale
 from src.ml.models import train_and_predict
-from src.ml.split import split_evaluation_window
-from src.core.config import ID_COLUMNS, ODDS, REL_THR
-
-
-def select_reliable_player_lines(df_matches: pd.DataFrame, df_delay_score: pd.DataFrame) -> pd.DataFrame:
-    """
-    Select only the lines of players with a reliability score above the threshold.
-    """
-
-    df_score = df_delay_score[df_delay_score["reliability_score"] >= REL_THR].copy()
-    ids_top_n = df_score["player_id"].tolist()
-    df_matches = df_matches[df_matches["player_id"].isin(ids_top_n)].copy()
-
-    return df_matches
+from src.ml.split import filter_players_by_reliability, split_evaluation_window
+from src.core.config import ID_COLUMNS, ODDS
 
 
 def prepare_bets(df_matches: pd.DataFrame, df_delay_score: pd.DataFrame) -> pd.DataFrame:
@@ -22,7 +10,9 @@ def prepare_bets(df_matches: pd.DataFrame, df_delay_score: pd.DataFrame) -> pd.D
     Lines of the reliable players in the order of the bets, with the "scored" column read by the engine.
     """
 
-    df_matches = select_reliable_player_lines(df_matches, df_delay_score)
+    reliability_scores = df_delay_score.set_index("player_id")["reliability_score"]
+    df_matches = df_matches.assign(reliability_score=df_matches["player_id"].map(reliability_scores))
+    df_matches = filter_players_by_reliability(df_matches)
     df_matches = df_matches.sort_values(["date", "player_id"])
     df_matches["scored"] = (df_matches["goals"] > 0).astype(int)
 
