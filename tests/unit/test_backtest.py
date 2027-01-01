@@ -21,7 +21,10 @@ def test_lines_of_strategy_6(monkeypatch):
 
     def fake_strategy_6(df_features_with_ids, model_name, params, threshold):
         calls.append((model_name, params, threshold))
-        df = pd.DataFrame({"stake": [1], "gain": [1], "cumulative_gain": [1], "consecutive_losses": [0]})
+        df = pd.DataFrame({
+            "player_id": [1], "match_id": [101],
+            "stake": [1], "gain": [1], "cumulative_gain": [1], "consecutive_losses": [0],
+        })
         return df, pd.DataFrame({"daily_gain": [1]})
 
     monkeypatch.setattr(backtest, "strategy_6", fake_strategy_6)

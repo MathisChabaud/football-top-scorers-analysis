@@ -1,5 +1,4 @@
 import pandas as pd
-import numpy as np
 from src.betting.engine import aggregate_daily, run_martingale
 from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
@@ -69,27 +68,17 @@ def bet_on_delay(
     Strategies 2 and 5, which only differ by max_doublings: fixed stake or by-player martingale.
     """
 
-    df_matches_goals = prepare_bets(df_matches_goals, df_delay_score)
-    df_matches_goals["avg_delay"] = df_matches_goals["player_id"].map(
-        df_delay_score.set_index("player_id")["avg_delay"]
-    )
+    # There is one line per goal, but two goals in a match win a single bet: keep one line per match.
+    # Only the columns about the goal itself (minute, situation...) differ between them, and no bet reads those.
+    df_matches = df_matches_goals.drop_duplicates(["player_id", "match_id"])
 
-    bet_mask = select_bets_on_delay(df_matches_goals, bet_after_avg_delay, delay_prop)
-    df_matches_goals = run_martingale(
-        df_matches_goals, bet_mask, group_by="player_id", max_doublings=max_doublings, odds=odds
-    )
+    df_matches = prepare_bets(df_matches, df_delay_score)
+    df_matches["avg_delay"] = df_matches["player_id"].map(df_delay_score.set_index("player_id")["avg_delay"])
 
-    # There is one line per goal. If a player scores multiple goals in a match, we win only one bet:
-    # its gain is shared between the lines. Its stake is repeated on each of them, so the KPIs count it several times.
-    first_line = df_matches_goals.groupby(["player_id", "match_id"])[["stake", "gain"]].transform("first")
-    df_matches_goals["stake"] = first_line["stake"]
-    df_matches_goals["gain"] = np.where(
-        df_matches_goals["goals"] >= 2,
-        first_line["gain"] / df_matches_goals["goals"],
-        df_matches_goals["gain"]
-    )
+    bet_mask = select_bets_on_delay(df_matches, bet_after_avg_delay, delay_prop)
+    df_matches = run_martingale(df_matches, bet_mask, group_by="player_id", max_doublings=max_doublings, odds=odds)
 
-    return add_cumulative_gain(df_matches_goals)
+    return add_cumulative_gain(df_matches)
 
 
 def strategy_1(

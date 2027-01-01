@@ -48,23 +48,24 @@ def test_when_to_bet_on_a_delay(bet_after_avg_delay, delay_prop, expected):
 
 
 @pytest.mark.parametrize("strategy, stakes, gains", [
-    (strategy_2, [1, 1, 1], [-1, 1, 1]),
-    (strategy_5, [1, 2, 2], [-1, 2, 2]),  # the stake has doubled after the loss
+    (strategy_2, [1, 1, 1], [-1, 2, -1]),
+    (strategy_5, [1, 2, 1], [-1, 4, -1]),  # the stake of player 1 has doubled after the loss
 ])
 def test_two_goals_in_a_match_win_a_single_bet(strategy, stakes, gains):
     df_matches_goals = pd.DataFrame([
         (102, "2024-08-24", 1, 2),  # one line per goal
         (102, "2024-08-24", 1, 2),
         (101, "2024-08-17", 1, 0),
+        (102, "2024-08-24", 3, 0),  # same match, another player: another bet
         (201, "2024-08-10", 2, 1),  # player 2 is not reliable
     ], columns=["match_id", "date", "player_id", "goals"])
     df_matches_goals["position"] = "FW"
     df_matches_goals["minutes_since_last_goal_before_match"] = 150
-    df_delay_score = pd.DataFrame({"player_id": [1, 2], "avg_delay": [100, 100], "reliability_score": [0.9, 0.5]})
+    df_delay_score = pd.DataFrame({"player_id": [1, 2, 3], "avg_delay": 100, "reliability_score": [0.9, 0.5, 0.9]})
 
     df, df_days = strategy(df_matches_goals, df_delay_score, odds=3.0)
 
-    assert df["match_id"].tolist() == [101, 102, 102]
+    assert df[["match_id", "player_id"]].values.tolist() == [[101, 1], [102, 1], [102, 3]]
     assert df["stake"].tolist() == stakes
     assert df["gain"].tolist() == gains
     assert df_days["daily_cumulative_gain"].tolist() == [-1, sum(gains)]

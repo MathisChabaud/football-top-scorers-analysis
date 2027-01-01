@@ -11,6 +11,8 @@ from src.betting.kpis import (
 @pytest.fixture
 def df_bets():
     return pd.DataFrame({
+        "player_id": 1,
+        "match_id": [101, 102, 103, 104],
         "stake": [1, 2, 0, 4],
         "gain": [-1, -2, 0, 4],
         "cumulative_gain": [-1, -3, -3, 1],
@@ -72,38 +74,54 @@ def test_three_losses_in_a_row_are_counted(df_bets, df_days):
 
 @pytest.mark.parametrize("compute", [compute_kpis, compute_kpis_for_ml_strat])
 def test_no_bet_gives_zeros_instead_of_a_division_by_zero(compute):
-    df_bets = pd.DataFrame(0, index=range(3), columns=["stake", "gain", "cumulative_gain", "consecutive_losses"])
+    df_bets = pd.DataFrame({
+        "player_id": 1, "match_id": [101, 102, 103],
+        "stake": 0, "gain": 0, "cumulative_gain": 0, "consecutive_losses": 0,
+    })
     kpis = compute(df_bets, pd.DataFrame({"daily_gain": [0]}))
 
     assert set(kpis.values()) == {0}
 
 
 @pytest.fixture
-def df_goal_rows():
+def df_martingale():
     """
-    A martingale at odds of 3.0, with one row per goal like strategies 2 and 5: two losses, a win
-    with two goals in match 103, a match without a bet, then a loss.
+    A martingale at odds of 3.0: two losses, a win, a match without a bet, then a loss.
     """
 
     return pd.DataFrame([
         (2, 101, 1, -1, 0),
         (2, 102, 2, -2, 1),
-        (2, 103, 4, 4, 2),  # the bet won 8, shared between its two rows
-        (2, 103, 4, 4, 2),
+        (2, 103, 4, 8, 2),
         (2, 104, 0, 0, 0),
         (1, 103, 1, -1, 0),  # same match, another player: another bet, and it stays the last one
     ], columns=["player_id", "match_id", "stake", "gain", "consecutive_losses"])
 
 
-def test_a_bet_won_with_two_goals_counts_once(df_goal_rows):
-    bets = select_bets(df_goal_rows)
+def test_matches_without_a_bet_are_left_out(df_martingale):
+    bets = select_bets(df_martingale)
 
     assert bets["stake"].tolist() == [1, 2, 4, 1]
     assert bets["gain"].tolist() == [-1, -2, 8, -1]
 
 
-def test_risk_kpis(df_goal_rows):
-    kpis = risk_kpis(df_goal_rows, odds=3.0)
+@pytest.mark.parametrize("compute", [
+    compute_kpis,
+    compute_kpis_for_ml_strat,
+    lambda df, df_days: risk_kpis(df),
+    lambda df, df_days: final_gain_at_odds(df, odds=2.0),
+], ids=["strategies_1_to_5", "strategy_6", "risk", "odds"])
+def test_one_row_per_goal_is_refused(df_bets, df_days, compute):
+    """A match with two goals, on two rows: its bet would count twice."""
+
+    compute(df_bets, df_days)
+
+    with pytest.raises(ValueError, match="one row per player and match, found 1 more"):
+        compute(pd.concat([df_bets, df_bets.tail(1)]), df_days)
+
+
+def test_risk_kpis(df_martingale):
+    kpis = risk_kpis(df_martingale, odds=3.0)
 
     assert kpis == pytest.approx({
         "nb_bets": 4,
@@ -141,19 +159,19 @@ def test_earlier_gains_do_not_lower_the_bankroll():
 
 
 @pytest.mark.parametrize("odds, gain", [(3.0, 4), (2.0, 0), (1.5, -2)])
-def test_gain_of_the_same_bets_at_other_odds(df_goal_rows, odds, gain):
-    assert final_gain_at_odds(df_goal_rows, odds) == gain  # 4 won out of 8 staked
+def test_gain_of_the_same_bets_at_other_odds(df_martingale, odds, gain):
+    assert final_gain_at_odds(df_martingale, odds) == gain  # 4 won out of 8 staked
 
 
-def test_without_a_win_no_odds_are_enough(df_goal_rows):
-    kpis = risk_kpis(df_goal_rows[df_goal_rows["gain"] < 0])
+def test_without_a_win_no_odds_are_enough(df_martingale):
+    kpis = risk_kpis(df_martingale[df_martingale["gain"] < 0])
 
     assert (kpis["nb_bets"], kpis["prop_winning_bets"], kpis["fixed_stake_prob_no_gain"]) == (3, 0, 1)
     assert pd.isna(kpis["break_even_odds"])
 
 
-def test_without_a_bet_the_risk_is_unknown(df_goal_rows):
-    kpis = risk_kpis(df_goal_rows[df_goal_rows["stake"] == 0])
+def test_without_a_bet_the_risk_is_unknown(df_martingale):
+    kpis = risk_kpis(df_martingale[df_martingale["stake"] == 0])
 
     assert (kpis["nb_bets"], kpis["final_gain"], kpis["fixed_stake_gain"]) == (0, 0, 0)
     for name in ["prop_winning_bets", "break_even_odds", "bankroll", "return_on_bankroll"]:

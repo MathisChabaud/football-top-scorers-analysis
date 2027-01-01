@@ -12,10 +12,24 @@ ML_KPIS = [
 ]
 
 
+def check_one_row_per_match(df: pd.DataFrame) -> None:
+    """
+    Every KPI counts one bet per row. Raise if a player has several rows for the same match, as in
+    a table with one row per goal: a bet won with two goals would count twice.
+    """
+
+    nb_duplicates = df.duplicated(["player_id", "match_id"]).sum()
+
+    if nb_duplicates > 0:
+        raise ValueError(f"Expected one row per player and match, found {nb_duplicates} more")
+
+
 def compute_common_kpis(df: pd.DataFrame, df_days: pd.DataFrame) -> dict:
     """
     KPIs shared by all the strategies: everything but the score, whose formula differs.
     """
+
+    check_one_row_per_match(df)
 
     nb_bets = (df["stake"] > 0).sum()
     total_stake = df["stake"].sum()
@@ -66,15 +80,12 @@ def compute_kpis_for_ml_strat(df: pd.DataFrame, df_days: pd.DataFrame) -> dict:
 
 def select_bets(df: pd.DataFrame) -> pd.DataFrame:
     """
-    One row per bet, in the order of the bets, with its stake and its gain.
-
-    Strategies 2 and 5 have one row per goal: a bet won thanks to two goals is on two rows, each
-    with the whole stake and half of the gain.
+    One row per bet, in the order of the bets: the matches without a bet are left out.
     """
 
-    bets = df[df["stake"] > 0].groupby(["player_id", "match_id"], sort=False)
+    check_one_row_per_match(df)
 
-    return bets.agg(stake=("stake", "first"), gain=("gain", "sum"))
+    return df[df["stake"] > 0]
 
 
 def final_gain_at_odds(df: pd.DataFrame, odds: float) -> float:

@@ -67,6 +67,17 @@ def test_every_file_gives_the_same_gains(results_dir):
         pd.testing.assert_series_equal(read_gains(name), gains)
 
 
+def test_every_file_counts_the_same_bets(results_dir):
+    """A strategy has the same bets and the same win rate in its own file and in strategy_risk.csv."""
+
+    def read_bets(name):
+        return pd.read_csv(results_dir / name).set_index("strategy")[["nb_bets", "prop_winning_bets"]]
+
+    bets = pd.concat([read_bets(STRATEGY_1_5_FILE), read_bets(STRATEGY_6_FILE)])
+
+    pd.testing.assert_frame_equal(read_bets(STRATEGY_RISK_FILE), bets)
+
+
 @pytest.mark.parametrize("name", [*STRATEGY_FILES, f"{MODEL_RESULTS_JSON}.json"])
 def test_published_file_is_up_to_date(check_fingerprint, name):
     """The test above recomputes the file. This one reads the file that was committed."""
