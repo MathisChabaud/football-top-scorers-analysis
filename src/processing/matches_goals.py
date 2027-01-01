@@ -104,10 +104,12 @@ def create_matches_goals_dataset(df_matches, df_goals, df_players, match_league_
     df_matches_goals["minutes_since_last_goal"] = df_matches_goals["cumulative_time"] - df_matches_goals["last_goal_time"]
     df_matches_goals["minutes_since_last_goal"] = np.where(df_matches_goals["minutes_since_last_goal"] < 0, 0, df_matches_goals["minutes_since_last_goal"])
     # "minutes_since_last_goal_before_match" : time since the last goal scored by the player before the match
+    # (every row of a match takes the value of the first one). skipna=False keeps it unknown in the match of
+    # the player's very first goals: otherwise, with two goals or more, it would be the wait after the first
     df_matches_goals["minutes_since_last_goal_before_match"] = df_matches_goals.groupby("player_id")["minutes_since_last_goal"].shift(1)
     df_matches_goals["minutes_since_last_goal_before_match"] = df_matches_goals.groupby(
         ["player_id", "id"]
-    )["minutes_since_last_goal_before_match"].transform("first")
+    )["minutes_since_last_goal_before_match"].transform("first", skipna=False)
 
     # rename and delete columns
     df_matches_goals.rename(columns={"id": "match_id"}, inplace=True)

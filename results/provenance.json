@@ -1,33 +1,33 @@
 {
     "evaluate_models": {
-        "started_at": "2027-01-01T19:15:40+00:00",
-        "git_commit": "a720a6a171895de6bfc733a701a53a6ed038aa59",
+        "started_at": "2027-01-01T19:34:43+00:00",
+        "git_commit": "58a9ed1fd424ebe6acb729860a6ba5951505d506",
         "code_modified": true,
         "inputs": {
-            "data/processed/clean_features_dataset.csv": "c42ed161ef54b4eb4b06d0d35b4fbfb6a73b8e1b8be30bdd7b9217a8579004ec",
-            "data/processed/matches_goals_top50_last3seasons.csv": "24057f74b8697973a6e02d49bba4ec64af886389dbdc5dca0f9aacd37ee4cc3a"
+            "data/processed/clean_features_dataset.csv": "6814bc8d8f09c9d5dbb9ac8111b477c4d659ec1dff09fb5e31cff8e09bd372ae",
+            "data/processed/matches_goals_top50_last3seasons.csv": "da6a821641824123e9e1444c7a268c96898979ddbf882020ca6010f2f1a5b891"
         },
         "outputs": {
-            "results/best_ml_params.json": "ae76032110b9893e183846972b1e0ba58b66a7d677d37aa8d2c1bf22dceb86da",
-            "results/model_evaluation_results.json": "fa48c268e6d4408ce081b17469e9ba0a057a356fc5ffce1d0bcf290c542cf193"
+            "results/best_ml_params.json": "4724f439e6bf5fefe8bcac686608c83c286b25ee350a0eccc436c80030ec2c50",
+            "results/model_evaluation_results.json": "e7d188dc5347e86e8ae7fa78bf61a4c4b2b0b917523c1bc18f42bec591cc4e51"
         }
     },
     "evaluate_strategies": {
-        "started_at": "2027-01-01T19:26:38+00:00",
-        "git_commit": "5d17a95c2fd4ac7727fd66b112e4657186277086",
+        "started_at": "2027-01-01T19:37:12+00:00",
+        "git_commit": "58a9ed1fd424ebe6acb729860a6ba5951505d506",
         "code_modified": true,
         "inputs": {
-            "results/best_ml_params.json": "ae76032110b9893e183846972b1e0ba58b66a7d677d37aa8d2c1bf22dceb86da",
+            "results/best_ml_params.json": "4724f439e6bf5fefe8bcac686608c83c286b25ee350a0eccc436c80030ec2c50",
             "data/raw/matches_top50_last3seasons.csv": "624f222b8dfbb3a847d473abc7847e8c61181cd80356919a9cbd90ab971c5877",
-            "data/processed/matches_goals_top50_last3seasons.csv": "24057f74b8697973a6e02d49bba4ec64af886389dbdc5dca0f9aacd37ee4cc3a",
-            "data/processed/clean_features_dataset.csv": "c42ed161ef54b4eb4b06d0d35b4fbfb6a73b8e1b8be30bdd7b9217a8579004ec"
+            "data/processed/matches_goals_top50_last3seasons.csv": "da6a821641824123e9e1444c7a268c96898979ddbf882020ca6010f2f1a5b891",
+            "data/processed/clean_features_dataset.csv": "6814bc8d8f09c9d5dbb9ac8111b477c4d659ec1dff09fb5e31cff8e09bd372ae"
         },
         "outputs": {
             "results/strategy_1_5_results.csv": "2d3a1c04a15ba3336b06191b161f7fbffe13264e6000c2087e155358bb8e09b5",
-            "results/strategy_6_results.csv": "79029905984fd0eb41145e257372577fc3977d1a77816a963d854187f9460ac8",
-            "results/strategy_risk.csv": "fcc324d2cc51a2301269f783d280bfff340f721758acc41662b7b585e73efcd5",
-            "results/odds_sensitivity.csv": "207f2f0854cbc38e65086d1189ffc7fc6d17c5d3be0f7ccfae8f7b0f767e312a",
-            "results/baselines.csv": "62dec5233180dc987cf94686033b243fc1360f5b5b826dd6b43f280fb688da05"
+            "results/strategy_6_results.csv": "33e092c141cfbcadf79806eca5e989df5b749c7406830d02a8e1da30517432c8",
+            "results/strategy_risk.csv": "4fe8b522de104f12d03b7fc7cfa9774497fa26f02a8e7a21a8edf9cfdb06dfdc",
+            "results/odds_sensitivity.csv": "869af8adfaa4f23c382e2c9c29c02c56dbbe8e3a7a37580dc11c5095a4f8e26b",
+            "results/baselines.csv": "b165eced1e7ad3e1f46e814958073d6a78a350e8f250c5d0402a019c5254dab3"
         }
     }
 }

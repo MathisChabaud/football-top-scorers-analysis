@@ -52,6 +52,20 @@ def test_minutes_since_last_goal_stops_before_the_match(df_matches_goals):
     )
 
 
+def test_wait_is_unknown_until_the_match_after_the_first_goal(
+    df_matches, df_goals, df_players, match_league_map
+):
+    # Without the goal of match 101, player 1 scores for the first time in match 103, twice.
+    # Neither row may say 70, the wait between the first of these goals and the end of the match.
+    df = create_matches_goals_dataset(
+        df_matches, df_goals[df_goals["match_id"] != 101], df_players, match_league_map
+    )
+
+    np.testing.assert_array_equal(
+        values_of(df, 1, "minutes_since_last_goal_before_match"), [NAN, NAN, NAN, NAN, 20, 10]
+    )
+
+
 def test_result_does_not_depend_on_input_order(
     df_matches, df_goals, df_players, match_league_map, df_matches_goals
 ):
