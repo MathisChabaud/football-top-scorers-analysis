@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 from src.betting.engine import aggregate_daily, run_martingale
+from src.ml.evaluation import filter_players_by_reliability
 from src.ml.models import train_and_predict
 from src.ml.split import train_test_split_by_date
 from src.core.config import ODDS, REL_THR
@@ -164,6 +165,21 @@ def strategy_5(
     return bet_on_delay(df_matches_goals, df_delay_score, bet_after_avg_delay, delay_prop, max_doublings=None, odds=odds)
 
 
+def split_strategy_6_window(
+    df_features_with_ids: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    """
+    Matches of the reliable players, split by date: the model is trained on the first 80%, and
+    the bets are placed on the last 20%.
+
+    Returns X_train, X_test, y_train, y_test. Both X still have the ids and the date.
+    """
+
+    df_reliable = filter_players_by_reliability(df_features_with_ids)
+
+    return train_test_split_by_date(df_reliable, train_ratio=0.8)
+
+
 def strategy_6(
     df_features_with_ids: pd.DataFrame,
     model_name: str,
@@ -180,11 +196,7 @@ def strategy_6(
     params: dict, hyperparameters of this model.
     """
 
-    # Select only reliable player lines
-    df_features_with_ids = df_features_with_ids[df_features_with_ids["reliability_score"] >= REL_THR].reset_index(drop=True)
-    
-    # Train-test split by date (test set is the last 20% of the matches)
-    X_train, X_test, y_train, y_test = train_test_split_by_date(df_features_with_ids, train_ratio=0.8)
+    X_train, X_test, y_train, y_test = split_strategy_6_window(df_features_with_ids)
     X_train_for_fit =  X_train.drop(columns=['match_id', 'date', 'player_id'])
     X_test_for_predict = X_test.drop(columns=['match_id', 'date', 'player_id'])
 

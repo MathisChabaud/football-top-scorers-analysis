@@ -1,6 +1,8 @@
 import pandas as pd
+import pytest
 
 from src.betting import backtest
+from src.core.stats import wilson_interval
 
 
 def test_lines_of_strategies_1_to_5(df_matches, df_matches_goals, df_delay_score):
@@ -40,3 +42,87 @@ def test_lines_of_strategy_6(monkeypatch):
         "strategy_6_xgb_0.6": ("xgboost", params_xgb, 0.6),
         "strategy_6_xgb_0.65": ("xgboost", params_xgb, 0.65),
     }
+
+
+@pytest.fixture
+def df_rule():
+    return pd.DataFrame({"starting": [1, 1, 1, 0, 1], "scored": [1, 1, 0, 1, 0]})
+
+
+def test_a_rule_is_judged_on_all_rows_and_bets_on_starters_only(df_rule):
+    result = backtest.evaluate_rule(df_rule, pd.Series([1, 1, 1, 1, 0]))
+
+    assert (result["nb_rows"], result["accuracy"]) == (5, 4 / 5)
+    assert (result["accuracy_low"], result["accuracy_high"]) == wilson_interval(4, 5)
+    # The fourth row is a substitute: predicted right, but no bet. Two wins and a loss, always 1 staked
+    assert (result["nb_bets"], result["prop_winning_bets"]) == (3, 2 / 3)
+    assert (result["prop_winning_bets_low"], result["prop_winning_bets_high"]) == wilson_interval(2, 3)
+    assert result["final_gain"] == 1
+
+
+def test_the_stake_of_a_rule_does_not_grow_after_a_loss():
+    df = pd.DataFrame({"starting": 1, "scored": [0, 0, 1]})
+
+    assert backtest.evaluate_rule(df, pd.Series([1, 1, 1]))["final_gain"] == -1  # 2 with a martingale
+
+
+def test_a_rule_that_never_bets_has_no_win_rate(df_rule):
+    result = backtest.evaluate_rule(df_rule, pd.Series([0, 0, 0, 0, 0]))
+
+    assert (result["accuracy"], result["nb_bets"], result["final_gain"]) == (2 / 5, 0, 0)
+    for name in ["prop_winning_bets", "prop_winning_bets_low", "prop_winning_bets_high"]:
+        assert pd.isna(result[name])
+
+
+def test_lines_of_the_baselines(monkeypatch):
+    """Sixteen matches to train, four to test. The models are replaced by chosen probabilities."""
+
+    df_features = pd.DataFrame({
+        "match_id": range(20),
+        "date": [f"2024-08-{day:02d}" for day in range(1, 21)],
+        "player_id": [1, 2] * 8 + [1, 1, 2, 1],
+        "reliability_score": 0.9,
+        "starting": [1] * 16 + [1, 1, 1, 0],
+        # In training, player 1 scores in 4 matches out of 8 and player 2 in 1 out of 8
+        "scored": [1, 0] * 4 + [0, 1] + [0, 0] * 3 + [0, 1, 1, 1],
+    })
+    probabilities = {"logistic_regression": [0.5, 0.49, 0.9, 0.8], "xgboost": [0.4, 0.9, 0.9, 0.1]}
+    params = {"logistic_regression": {"C": 1}, "xgboost": {"max_depth": 3}}
+    calls = []
+
+    def fake_train_and_predict(X_train, y_train, X_test, model_name, model_params):
+        assert list(X_train.columns) == list(X_test.columns) == ["reliability_score", "starting"]
+        assert (len(X_train), model_params) == (16, params[model_name])
+        return None, pd.Series(probabilities[model_name]).to_numpy()
+
+    def fake_predict_out_of_fold(X, y, player_ids, model_name, model_params, unseen_players):
+        assert list(X.columns) == ["reliability_score", "starting"]
+        assert (y.tolist(), player_ids.tolist()) == (df_features["scored"].tolist(), df_features["player_id"].tolist())
+        calls.append((model_name, model_params, unseen_players))
+        # Known players: never a goal. Unknown players: always one
+        return pd.Series(0.9 if unseen_players else 0.1, index=X.index)
+
+    monkeypatch.setattr(backtest, "train_and_predict", fake_train_and_predict)
+    monkeypatch.setattr(backtest, "predict_out_of_fold", fake_predict_out_of_fold)
+
+    df_baselines = backtest.create_baselines_dataset(df_features, params)
+
+    columns = ["evaluated_on", "rule", "nb_rows", "accuracy", "nb_bets", "final_gain"]
+    assert df_baselines[columns].values.tolist() == [
+        ["last_20_percent", "all_starters", 4, 2 / 4, 3, 1],
+        ["last_20_percent", "majority_class", 4, 1 / 4, 0, 0],
+        ["last_20_percent", "player_rate", 4, 2 / 4, 2, 0],  # a rate of exactly 0.5 is enough to bet
+        ["last_20_percent", "logistic_regression", 4, 2 / 4, 2, 0],
+        ["last_20_percent", "xgboost", 4, 3 / 4, 2, 2],
+        ["5_folds", "all_starters", 20, 7 / 20, 19, -5],
+        ["5_folds", "logistic_regression_seen_players", 20, 12 / 20, 0, 0],
+        ["5_folds", "logistic_regression_unseen_players", 20, 8 / 20, 19, -5],
+        ["5_folds", "xgboost_seen_players", 20, 12 / 20, 0, 0],
+        ["5_folds", "xgboost_unseen_players", 20, 8 / 20, 19, -5],
+    ]
+    assert calls == [
+        ("logistic_regression", {"C": 1}, False),
+        ("logistic_regression", {"C": 1}, True),
+        ("xgboost", {"max_depth": 3}, False),
+        ("xgboost", {"max_depth": 3}, True),
+    ]

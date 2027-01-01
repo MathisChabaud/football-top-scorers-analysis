@@ -1,7 +1,15 @@
+import numpy as np
 import pandas as pd
 
+from src.betting.engine import run_martingale
 from src.betting.kpis import compute_kpis, compute_kpis_for_ml_strat
-from src.betting.strategies import strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6
+from src.betting.strategies import (
+    split_strategy_6_window, strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6,
+)
+from src.core.stats import wilson_interval
+from src.ml.baselines import predict_majority_class, predict_out_of_fold, predict_player_rate
+from src.ml.evaluation import filter_players_by_reliability
+from src.ml.models import train_and_predict
 
 # What strategy_1_5_results.csv compares, line by line: (strategy, table it reads, parameters to try).
 # A line with parameters is named after its rank, such as strategy_5_3: add new parameters at the
@@ -33,6 +41,13 @@ STRATEGY_6_CONFIGS = [{"model_name": "logistic_regression", "threshold": 0}] + [
     for model_name in STRATEGY_6_MODELS
     for threshold in STRATEGY_6_THRESHOLDS
 ]
+
+# Probability from which a rule of baselines.csv predicts a goal: the break-even point of a bet
+# at odds of 2.0. Only one on purpose: the best of several would be chosen on the test set.
+BASELINES_THRESHOLD = 0.5
+
+# Needed to build the predictions, but never given to a model
+ID_COLUMNS = ["match_id", "date", "player_id"]
 
 
 def name_strategy_6(model_name: str, threshold: float) -> str:
@@ -72,5 +87,87 @@ def create_results_dataset_for_ml_strat(df_features_with_ids: pd.DataFrame, best
     for config in STRATEGY_6_CONFIGS:
         df, df_days = strategy_6(df_features_with_ids, params=best_params[config["model_name"]], **config)
         results.append({"strategy": name_strategy_6(**config), **compute_kpis_for_ml_strat(df, df_days)})
+
+    return pd.DataFrame(results)
+
+
+def evaluate_rule(df: pd.DataFrame, y_pred: pd.Series | np.ndarray) -> dict:
+    """
+    Judge a rule that predicts, for each row of df, if the player scores (1) or not (0):
+    - accuracy: share of right predictions, on all the rows;
+    - bets: fixed stake on the starting players for whom it predicts 1.
+
+    Both rates come with their 95% interval. A rule that never bets has no rate (NaN), rather
+    than a rate of 0.
+    """
+
+    nb_rows = len(df)
+    nb_right = (df["scored"] == y_pred).sum()
+    accuracy_low, accuracy_high = wilson_interval(nb_right, nb_rows)
+
+    bets = run_martingale(df, (df["starting"] == 1) & (y_pred == 1), max_doublings=0)
+    nb_bets = (bets["stake"] > 0).sum()
+    nb_wins = (bets["gain"] > 0).sum()
+    win_rate_low, win_rate_high = wilson_interval(nb_wins, nb_bets)
+
+    return {
+        "nb_rows": nb_rows,
+        "accuracy": nb_right / nb_rows,
+        "accuracy_low": accuracy_low,
+        "accuracy_high": accuracy_high,
+        "nb_bets": nb_bets,
+        "prop_winning_bets": nb_wins / nb_bets if nb_bets > 0 else np.nan,
+        "prop_winning_bets_low": win_rate_low,
+        "prop_winning_bets_high": win_rate_high,
+        "final_gain": bets["gain"].sum(),
+    }
+
+
+def create_baselines_dataset(df_features_with_ids: pd.DataFrame, best_params: dict) -> pd.DataFrame:
+    """
+    Compare the models of strategy 6 with rules that need no model, on two sets of matches:
+    - last_20_percent: those strategy 6 bets on, after the matches used for training;
+    - 5_folds: all those of the reliable players. The models have seen other matches of the same
+      players in training (seen_players) or none (unseen_players).
+
+    best_params: dict, {model name: hyperparameters}, with every model of STRATEGY_6_MODELS.
+    """
+
+    X_train, X_test, y_train, y_test = split_strategy_6_window(df_features_with_ids)
+
+    predictions = {
+        "all_starters": X_test["starting"],
+        "majority_class": predict_majority_class(y_train, X_test),
+        "player_rate": predict_player_rate(X_train, y_train, X_test) >= BASELINES_THRESHOLD,
+    }
+    for model_name in STRATEGY_6_MODELS:
+        _, y_proba = train_and_predict(
+            X_train.drop(columns=ID_COLUMNS), y_train, X_test.drop(columns=ID_COLUMNS),
+            model_name, best_params[model_name],
+        )
+        predictions[model_name] = y_proba >= BASELINES_THRESHOLD
+
+    df_test = X_test.assign(scored=y_test)
+    results = [
+        {"evaluated_on": "last_20_percent", "rule": rule, **evaluate_rule(df_test, y_pred)}
+        for rule, y_pred in predictions.items()
+    ]
+
+    df_reliable = filter_players_by_reliability(df_features_with_ids)
+    X = df_reliable.drop(columns=[*ID_COLUMNS, "scored"])
+
+    predictions = {"all_starters": df_reliable["starting"]}
+    for model_name in STRATEGY_6_MODELS:
+        for players, unseen_players in [("seen_players", False), ("unseen_players", True)]:
+            y_proba = predict_out_of_fold(
+                X, df_reliable["scored"], df_reliable["player_id"],
+                model_name, best_params[model_name], unseen_players,
+            )
+            predictions[f"{model_name}_{players}"] = y_proba >= BASELINES_THRESHOLD
+
+    results += [
+        {"evaluated_on": "5_folds", "rule": rule, **evaluate_rule(df_reliable, y_pred)}
+        for rule, y_pred in predictions.items()
+    ]
 
     return pd.DataFrame(results)
