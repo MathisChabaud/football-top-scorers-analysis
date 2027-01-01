@@ -18,10 +18,11 @@ def test_test_set_comes_after_the_training_set():
         "scored": [1, 0, 1, 0, 0, 1, 0, 1, 0, 0],
     })
 
-    X_train, X_test, y_train, y_test = train_test_split_by_date(df, train_ratio=0.8)
+    X_train, X_test, y_train, y_test = train_test_split_by_date(df, test_start="2025-08-16")
 
-    assert sorted(X_test["date"]) == ["2025-08-16", "2025-10-04"]
+    assert X_test["date"].tolist() == ["2025-08-16", "2025-10-04"]  # a match on the first day is in the test
     assert len(X_train) == 8
+    assert X_train["date"].is_monotonic_increasing
     assert X_train["date"].max() < X_test["date"].min()
 
     # The target is out of the features, and each label still belongs to its row
@@ -30,7 +31,8 @@ def test_test_set_comes_after_the_training_set():
     assert y_test.equals(df.loc[X_test.index, "scored"])
 
 
-def test_window_is_the_last_matches_of_the_reliable_players():
+def test_window_is_the_last_matches_of_the_reliable_players(monkeypatch):
+    monkeypatch.setattr("src.ml.split.TEST_START", "2024-08-08")
     df_features = pd.DataFrame({
         "date": [f"2024-08-{day:02d}" for day in range(1, 11)],
         "reliability_score": [0.9, 0.5] * 5,  # the second player is not reliable

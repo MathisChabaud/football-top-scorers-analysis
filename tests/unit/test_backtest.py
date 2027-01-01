@@ -114,6 +114,8 @@ def test_a_rule_that_never_bets_has_no_win_rate(df_rule):
 def test_lines_of_the_baselines(monkeypatch):
     """Sixteen matches to train, four to test. The models are replaced by chosen probabilities."""
 
+    monkeypatch.setattr("src.ml.split.TEST_START", "2024-08-17")
+
     df_features = pd.DataFrame({
         "match_id": range(20),
         "date": [f"2024-08-{day:02d}" for day in range(1, 21)],
@@ -146,11 +148,11 @@ def test_lines_of_the_baselines(monkeypatch):
 
     columns = ["evaluated_on", "rule", "nb_rows", "accuracy", "nb_bets", "final_gain"]
     assert df_baselines[columns].values.tolist() == [
-        ["last_20_percent", "all_starters", 4, 2 / 4, 3, 1],
-        ["last_20_percent", "majority_class", 4, 1 / 4, 0, 0],
-        ["last_20_percent", "player_rate", 4, 2 / 4, 2, 0],  # a rate of exactly 0.5 is enough to bet
-        ["last_20_percent", "logistic_regression", 4, 2 / 4, 2, 0],
-        ["last_20_percent", "xgboost", 4, 3 / 4, 2, 2],
+        ["test_period", "all_starters", 4, 2 / 4, 3, 1],
+        ["test_period", "majority_class", 4, 1 / 4, 0, 0],
+        ["test_period", "player_rate", 4, 2 / 4, 2, 0],  # a rate of exactly 0.5 is enough to bet
+        ["test_period", "logistic_regression", 4, 2 / 4, 2, 0],
+        ["test_period", "xgboost", 4, 3 / 4, 2, 2],
         ["5_folds", "all_starters", 20, 7 / 20, 19, -5],
         ["5_folds", "logistic_regression_seen_players", 20, 12 / 20, 0, 0],
         ["5_folds", "logistic_regression_unseen_players", 20, 8 / 20, 19, -5],

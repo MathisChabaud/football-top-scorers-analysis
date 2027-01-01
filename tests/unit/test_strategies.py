@@ -72,6 +72,7 @@ def test_two_goals_in_a_match_win_a_single_bet(strategy, stakes, gains):
 
 
 def test_strategy_6_bets_on_the_starters_chosen_by_the_model(monkeypatch):
+    monkeypatch.setattr("src.ml.split.TEST_START", "2024-08-17")
     df_features = pd.DataFrame({
         "match_id": range(20),
         "date": [f"2024-08-{day:02d}" for day in range(1, 21)],

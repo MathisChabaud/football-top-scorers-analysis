@@ -171,7 +171,7 @@ def evaluate_rule(df: pd.DataFrame, y_pred: pd.Series | np.ndarray) -> dict:
 def create_baselines_dataset(df_features_with_ids: pd.DataFrame, best_params: dict) -> pd.DataFrame:
     """
     Compare the models of strategy 6 with rules that need no model, on two sets of matches:
-    - last_20_percent: those strategy 6 bets on, after the matches used for training;
+    - test_period: those strategy 6 bets on, after the matches used for training;
     - 5_folds: all those of the reliable players. The models have seen other matches of the same
       players in training (seen_players) or none (unseen_players).
 
@@ -194,7 +194,7 @@ def create_baselines_dataset(df_features_with_ids: pd.DataFrame, best_params: di
 
     df_test = X_test.assign(scored=y_test)
     results = [
-        {"evaluated_on": "last_20_percent", "rule": rule, **evaluate_rule(df_test, y_pred)}
+        {"evaluated_on": "test_period", "rule": rule, **evaluate_rule(df_test, y_pred)}
         for rule, y_pred in predictions.items()
     ]
 

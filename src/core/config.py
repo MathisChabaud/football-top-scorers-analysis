@@ -90,6 +90,11 @@ RANDOM_STATE = 42 # seed of the train/test split, the cross-validation folds and
 
 ID_COLUMNS = ["match_id", "date", "player_id"] # which match of which player: never given to a model
 
+# First day of the test set: the models are trained on the matches before it, and judged on the
+# others. It falls in an international break. It was chosen before any model was run with it, and
+# must not be moved to get better results
+TEST_START = "2025-11-15"
+
 BETA = 0.4 # weight for the F-beta score
 
 REL_THR = 0.73 # reliability score threshold (selecting only the most reliable players)

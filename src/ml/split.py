@@ -1,6 +1,6 @@
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from src.core.config import RANDOM_STATE, REL_THR
+from src.core.config import RANDOM_STATE, REL_THR, TEST_START
 
 
 def filter_players_by_reliability(df_features):
@@ -28,16 +28,19 @@ def classic_train_test_split(df, test_size=0.2, random_state=RANDOM_STATE):
     return X_train, X_test, y_train, y_test
 
 
-def train_test_split_by_date(df_features, train_ratio=0.8):
+def train_test_split_by_date(df_features, test_start):
     """
     Splits the DataFrame into training and testing sets based on the date :
-    the training set consists of the earliest data, and the testing set consists of the most recent data.
+    the training set consists of the matches played before test_start, and the testing set of the others.
+    Both are sorted by date.
+
+    test_start: str, written YYYY-MM-DD like the dates of df_features, because they are compared as text.
     """
 
     df_features = df_features.sort_values("date")
-    split_index = int(len(df_features) * train_ratio)
-    train_df = df_features.iloc[:split_index]
-    test_df = df_features.iloc[split_index:]
+    is_test = df_features["date"] >= test_start
+    train_df = df_features[~is_test]
+    test_df = df_features[is_test]
 
     X_train = train_df.drop(columns=["scored"])
     y_train = train_df["scored"]
@@ -51,12 +54,12 @@ def split_evaluation_window(
     df_features_with_ids: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """
-    Matches of the reliable players, split by date: the models are trained on the first 80%, and
-    the bets are placed on the last 20%.
+    Matches of the reliable players, split by date: the models are trained on those before
+    TEST_START, and the bets are placed on the others.
 
     Returns X_train, X_test, y_train, y_test. Both X still have the ids and the date.
     """
 
     df_reliable = filter_players_by_reliability(df_features_with_ids)
 
-    return train_test_split_by_date(df_reliable, train_ratio=0.8)
+    return train_test_split_by_date(df_reliable, TEST_START)
