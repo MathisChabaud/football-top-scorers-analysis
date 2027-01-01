@@ -30,7 +30,7 @@ football-top-scorers-analysis/
 │   ├── processed/              # Cleaned datasets (generated, not tracked)
 │   └── dictionaries/           # Mappings & team metrics (cannot be re-scraped)
 │
-├── results/                    # Tuned hyperparameters, model metrics & backtest results
+├── results/                    # Tuned hyperparameters, model metrics, backtest results & their provenance
 │
 ├── scripts/
 │   ├── update_data.py
@@ -44,7 +44,7 @@ football-top-scorers-analysis/
 │   ├── betting/
 │   ├── dashboard/
 │   ├── ml/
-│   ├── pipeline/               # one module per task: data.py, evaluate_models.py, evaluate_strategies.py, predict.py
+│   ├── pipeline/               # one module per task
 │   ├── processing/
 │   └── scraping/
 │
@@ -115,12 +115,13 @@ pytest -m "not slow"    # without the regression tests
 No network access is required, and nothing is written to `data/` or `results/`.
 
 - **Unit tests** check the delay timeline, the features, the chronological split, the
-  models, the betting engine, its KPIs and the row built for a prediction (with a fake
-  Understat) on small made-up data.
+  models, the betting engine, its KPIs, the row built for a prediction (with a fake
+  Understat) and the provenance record, on small made-up data.
 - **Regression tests** rebuild the processed datasets, the model metrics and the strategy
   results in a temporary folder, and compare them byte for byte with
   `tests/regression/expected_outputs.json`. They assume the versions of
-  `requirements-lock.txt`. The grid search is not covered.
+  `requirements-lock.txt`. The grid search is not covered. They also fail if a file of
+  `results/` is out of date.
 
 ## Configuration
 

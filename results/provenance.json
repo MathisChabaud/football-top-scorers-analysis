@@ -1,0 +1,31 @@
+{
+    "evaluate_models": {
+        "started_at": "2027-01-01T14:07:06+00:00",
+        "git_commit": "e80daafbbad1bb8a20679a2ddef757bce6cf8937",
+        "code_modified": false,
+        "inputs": {
+            "data/processed/clean_features_dataset.csv": "48569c8a08e43c866f07c330e02da3ac4ce4db60976ad71ec9f27d6984e5b484"
+        },
+        "outputs": {
+            "results/best_ml_params.json": "d7a760ff75b956b0957f712c7e86d9378e562354a8b14ed5feff55a42df86cca",
+            "results/model_evaluation_results.json": "3a0a82343bb5da95e126fa2bd4fb4bcb84721e2ac76218207a095a61ef72bc73"
+        }
+    },
+    "evaluate_strategies": {
+        "started_at": "2027-01-01T14:09:19+00:00",
+        "git_commit": "e80daafbbad1bb8a20679a2ddef757bce6cf8937",
+        "code_modified": false,
+        "inputs": {
+            "results/best_ml_params.json": "d7a760ff75b956b0957f712c7e86d9378e562354a8b14ed5feff55a42df86cca",
+            "data/raw/matches_top50_last3seasons.csv": "624f222b8dfbb3a847d473abc7847e8c61181cd80356919a9cbd90ab971c5877",
+            "data/processed/matches_goals_top50_last3seasons.csv": "24057f74b8697973a6e02d49bba4ec64af886389dbdc5dca0f9aacd37ee4cc3a",
+            "data/processed/top50_players_delay_score.csv": "1306d488ec4afc50b8a7073042a1b485bd48a3b4fff4808b4e5215f577f5a437",
+            "data/dictionaries/team_id_mapping.json": "fca247eba7e66af15b4afe4a5d48b6aec403b78a1c27e552fb22df5ea4ba32b0",
+            "data/dictionaries/all_team_metrics_before_match.json": "20ed4aeb75e4bd452825d6fb61b4716eac44270e06fde606c8a8c8d65f681b91"
+        },
+        "outputs": {
+            "results/strategy_1_5_results.csv": "a67b65456cfe630ebe50d364db5ac9851a37ec045f8dba64df8fde8f234e9763",
+            "results/strategy_6_results.csv": "09860fc5a7c109b629eb96d4bfc008f668be45e97c5e07a8b768209069a1fd2f"
+        }
+    }
+}
