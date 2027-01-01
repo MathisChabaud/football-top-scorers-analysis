@@ -34,7 +34,7 @@ def main():
 
     rebuild(args.out_dir)
 
-    logger.info("%s rebuilt. No network access was used.", args.out_dir)
+    logger.info("%s rebuilt.", args.out_dir)
 
 
 if __name__ == "__main__":

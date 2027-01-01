@@ -93,7 +93,7 @@ those instead, without guaranteeing identical results.
 4. **Rebuild the processed datasets**
 
 `data/processed/` is generated and not tracked by git, so a fresh clone has none of
-it. Build it once, from the repository root. No network access is required:
+it. Build it once, no network access is required:
 
 ```bash
 python3 -m scripts.rebuild_processed
@@ -116,8 +116,7 @@ No network access is required, and nothing is written to `data/` or `results/`.
 
 - **Unit tests** check the delay timeline, the features, the chronological split, the
   models, the betting engine, its KPIs and the row built for a prediction (with a fake
-  Understat) on small made-up data. One of them changes the goals of a match and checks
-  that no feature of that match moves.
+  Understat) on small made-up data.
 - **Regression tests** rebuild the processed datasets, the model metrics and the strategy
   results in a temporary folder, and compare them byte for byte with
   `tests/regression/expected_outputs.json`. They assume the versions of
@@ -226,7 +225,7 @@ Predict whether a specific player will score in their next match.
 2. Set the following variables:
    - `PLAYER_ID` - Target player's unique identifier
    - `MODEL_NAME` - Model to use (`logistic_regression`, `random_forest`, or `xgboost`)
-   - `STARTING` - `True` if the player is in the announced starting lineup of the next match, `False` for a substitute who comes on. The models never saw a player who stayed on the bench
+   - `STARTING` - `True` if the player is in the announced starting lineup of the next match, `False` for a substitute who comes on.
 
 **Run prediction:**
 
@@ -242,8 +241,7 @@ python3 -m scripts.predict
 
 **Assumption: the bet is placed after the lineups are announced**, about one hour before
 kick-off. Every strategy bets on starting players only, and the models use `starting` as a
-feature: neither is possible earlier. Betting before that would require replacing `starting`
-with an estimated probability of starting.
+feature: neither is possible earlier.
 
 Simulate and backtest betting strategies using historical data:
 

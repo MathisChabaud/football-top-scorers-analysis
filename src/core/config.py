@@ -9,8 +9,6 @@ YEAR = 2027
 
 SEASONS = [2026, 2025, 2024, 2023, 2022, 2021]
 
-# Four seasons, not three. The name is kept because the files of data/raw/, which cannot be
-# scraped again, carry the same mistake ("last3seasons")
 LAST_3_SEASONS = ["2026", "2025", "2024", "2023"]
 
 # =========================

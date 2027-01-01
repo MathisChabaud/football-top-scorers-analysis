@@ -1,8 +1,5 @@
 """
 Hand-made data shared by the unit tests: 3 players, 10 matches, 11 player-match rows.
-
-Small enough to compute every expected value with a pencil. Player 1 has the cases that
-matter: a match without a goal (102), two goals in one match (103), coming off the bench (104).
 """
 
 import pandas as pd

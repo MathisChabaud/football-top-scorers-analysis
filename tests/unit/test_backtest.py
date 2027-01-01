@@ -1,5 +1,3 @@
-"""Each line of the two published CSVs must carry the name of the configuration that produced it."""
-
 import pandas as pd
 
 from src.betting import backtest
