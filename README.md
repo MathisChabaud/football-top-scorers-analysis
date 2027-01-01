@@ -253,7 +253,7 @@ python3 -m scripts.evaluate_strategies
 ```
 
 This script generates five result datasets:
-- `results/strategy_1_5_results.csv` contains KPIs for strategies 1 to 5 (non-ML based) across various parameter configurations.
+- `results/strategy_1_5_results.csv` contains KPIs for strategies 1 to 5 (non-ML based) across various parameter configurations. They bet on the matches played from `TEST_START` on; the players and their average delay are known from the earlier ones.
 - `results/strategy_6_results.csv` contains KPIs for strategy 6 (progressive stake using ML predictions) across various parameter configurations. For Strategy 6, the ML model is trained on the matches played before `TEST_START` and applied on the later ones.
 - `results/strategy_risk.csv` gives the price and the capital that each strategy needs: break-even odds, longest losing run, highest stake, bankroll and return on that bankroll. It also gives the gain of the same bets with a fixed stake, with a 95% confidence interval (bootstrap, 10,000 draws).
 - `results/odds_sensitivity.csv` gives the final gain of each strategy at seven odds, from 1.70 to 2.00, next to the win rate that breaks even at these odds.

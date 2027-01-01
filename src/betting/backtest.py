@@ -4,7 +4,7 @@ import pandas as pd
 from src.betting.engine import run_martingale
 from src.betting.kpis import compute_kpis, compute_kpis_for_ml_strat, final_gain_at_odds, risk_kpis
 from src.betting.strategies import strategy_1, strategy_2, strategy_3, strategy_4, strategy_5, strategy_6
-from src.core.config import ID_COLUMNS, ODDS_GRID
+from src.core.config import ID_COLUMNS, ODDS_GRID, TEST_START
 from src.core.stats import wilson_interval
 from src.ml.baselines import predict_majority_class, predict_out_of_fold, predict_player_rate
 from src.ml.models import train_and_predict
@@ -60,10 +60,18 @@ def run_strategies_1_5(
     df_matches: pd.DataFrame, df_matches_goals: pd.DataFrame, df_delay_score: pd.DataFrame
 ) -> StrategyRuns:
     """
-    Run the different strategies and parameters choices (no ML).
+    Run the different strategies and parameters choices (no ML), on the matches played from
+    TEST_START on, like strategy 6.
+
+    df_delay_score: one row per player, from compute_delay_stats. It chooses the players and gives
+        their average delay, so it must stop before TEST_START: otherwise the bets would be placed
+        on players already known to have scored.
     """
 
     tables = {"matches": df_matches.rename(columns={"id": "match_id"}), "matches_goals": df_matches_goals}
+    # Nobody has lost a bet yet on that day. The wait before each match was computed earlier, over
+    # all the previous matches: it is not cut
+    tables = {name: df[df["date"] >= TEST_START] for name, df in tables.items()}
 
     runs = {}
     for strategy, table, params_to_try in STRATEGIES_1_5:

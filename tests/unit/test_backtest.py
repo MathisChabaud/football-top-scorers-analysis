@@ -6,14 +6,38 @@ from src.betting.strategies import strategy_1, strategy_4, strategy_5
 from src.core.stats import wilson_interval
 
 
-def test_lines_of_strategies_1_to_5(df_matches, df_matches_goals, df_delay_score):
-    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
-    df_results = backtest.create_results_dataset(runs)
+@pytest.fixture
+def runs_1_5(df_matches, df_matches_goals, df_delay_score, monkeypatch):
+    """Strategies 1 to 5 on every hand-made match: the test starts before the first one."""
+
+    monkeypatch.setattr(backtest, "TEST_START", "2024-08-01")
+
+    return backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
+
+
+def test_lines_of_strategies_1_to_5(runs_1_5):
+    df_results = backtest.create_results_dataset(runs_1_5)
 
     assert df_results["strategy"].tolist() == [
         "strategy_1", "strategy_2_1", "strategy_2_2", "strategy_3", "strategy_4",
         "strategy_5_1", "strategy_5_2", "strategy_5_3",
     ]
+
+
+def test_strategies_1_to_5_bet_from_the_first_day_of_the_test(
+    df_matches, df_matches_goals, df_delay_score, monkeypatch
+):
+    monkeypatch.setattr(backtest, "TEST_START", "2024-08-24")  # the day of match 103
+    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
+
+    def bets(name):
+        df, _ = runs[name]
+        return df.loc[df["stake"] > 0, ["match_id", "player_id", "stake"]].values.tolist()
+
+    # Match 102 would have been a lost bet on player 1. It is before the test: the stake starts at 1
+    assert bets("strategy_4") == [[103, 1, 1], [303, 3, 1], [105, 1, 1]]
+    # The wait does go back further: 150 minutes before match 103, when player 1 usually waits 100
+    assert bets("strategy_5_1") == [[103, 1, 1]]
 
 
 def test_lines_of_strategy_6(monkeypatch):
@@ -48,11 +72,10 @@ def test_lines_of_strategy_6(monkeypatch):
     }
 
 
-def test_risk_has_one_line_per_strategy_and_ignores_the_way_to_stake(df_matches, df_matches_goals, df_delay_score):
-    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
-    df_risk = backtest.create_risk_dataset(runs).set_index("strategy")
+def test_risk_has_one_line_per_strategy_and_ignores_the_way_to_stake(runs_1_5):
+    df_risk = backtest.create_risk_dataset(runs_1_5).set_index("strategy")
 
-    assert df_risk.index.tolist() == list(runs)
+    assert df_risk.index.tolist() == list(runs_1_5)
     # Strategies 1, 3 and 4 place the same bets: only the stakes, and the capital, differ
     same_bets = df_risk.loc[["strategy_1", "strategy_3", "strategy_4"]]
     for name in ["nb_bets", "break_even_odds", "fixed_stake_gain", "fixed_stake_gain_low", "fixed_stake_gain_high"]:
@@ -60,13 +83,12 @@ def test_risk_has_one_line_per_strategy_and_ignores_the_way_to_stake(df_matches,
     assert same_bets["max_stake"].tolist() == [1, 2, 2]
 
 
-def test_gain_at_each_odds_is_the_one_of_a_new_run(df_matches, df_matches_goals, df_delay_score):
+def test_gain_at_each_odds_is_the_one_of_a_new_run(runs_1_5, df_matches, df_matches_goals, df_delay_score):
     """The file deduces it from the run at 2.0. Here the strategies are really run again."""
 
-    runs = backtest.run_strategies_1_5(df_matches, df_matches_goals, df_delay_score)
-    df_odds = backtest.create_odds_sensitivity_dataset(runs)
+    df_odds = backtest.create_odds_sensitivity_dataset(runs_1_5)
 
-    assert df_odds["strategy"].unique().tolist() == list(runs)
+    assert df_odds["strategy"].unique().tolist() == list(runs_1_5)
     assert df_odds["break_even_win_rate"].tolist() == pytest.approx((1 / df_odds["odds"]).tolist())
 
     gains = df_odds.set_index(["strategy", "odds"])["final_gain"]

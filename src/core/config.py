@@ -91,8 +91,9 @@ RANDOM_STATE = 42 # seed of the tree models, and of the folds and the bootstrap 
 ID_COLUMNS = ["match_id", "date", "player_id"] # which match of which player: never given to a model
 
 # First day of the test set: the models are trained on the matches before it, and judged on the
-# others. It falls in an international break. It was chosen before any model was run with it, and
-# must not be moved to get better results
+# others. The reliable players are chosen before it too, and every strategy bets from it on.
+# It falls in an international break. It was chosen before any model was run with it, and must not
+# be moved to get better results
 TEST_START = "2025-11-15"
 
 BETA = 0.4 # weight for the F-beta score
